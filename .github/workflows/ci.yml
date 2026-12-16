@@ -138,8 +138,8 @@ jobs:
   # ---------------------------------------------------------------------------
   # Stack specific job.
   #
-  # EUTERPE uses a Node.js / TypeScript frontend (apps/desktop) and a Rust
-  # workspace (crates/ and apps/desktop/src-tauri). The commands below are the
+  # EUTERPE uses a Node.js / TypeScript frontend (application/) and a Rust
+  # workspace (packages/ and application/src-tauri). The commands below are the
   # project's real typecheck, build and test commands. There is no frontend
   # linter configured, so no lint step is run.
   # ---------------------------------------------------------------------------
@@ -172,7 +172,7 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            target
+            .build/target
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
 
       - name: Set up Node.js
@@ -180,18 +180,18 @@ jobs:
         with:
           node-version: '20'
           cache: npm
-          cache-dependency-path: apps/desktop/package-lock.json
+          cache-dependency-path: application/package-lock.json
 
       - name: Install frontend dependencies
-        working-directory: apps/desktop
+        working-directory: application
         run: npm ci
 
       - name: Typecheck frontend
-        working-directory: apps/desktop
+        working-directory: application
         run: npm run typecheck
 
       - name: Build frontend
-        working-directory: apps/desktop
+        working-directory: application
         run: npm run build
 
       - name: Check Rust workspace

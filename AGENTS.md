@@ -161,14 +161,15 @@ weaken this standard; where they are stricter, they take precedence.
 - **Stack:** Tauri v2 desktop shell, a Rust Cargo workspace, a React 18 +
   TypeScript (strict) + Vite 5 + Tailwind CSS v4 frontend, and a self-hostable
   axum + SQLite backend.
-- **Source layout:** `apps/desktop/src` (frontend), `apps/desktop/src-tauri`
-  (desktop shell), `crates/euterpe-core` (audio engine and host),
-  `crates/euterpe-agent` (headless control plane), `crates/euterpe-server`
-  (account / sync / billing backend).
+- **Source layout:** `application/src` (frontend), `application/src-tauri`
+  (desktop shell), `packages/euterpe-core` (audio engine and host),
+  `packages/euterpe-agent` (headless control plane), `packages/euterpe-server`
+  (account / sync / billing backend). Reusable Rust code lives under
+  `packages/`, the single application under `application/`.
 - **Language:** code comments are written in English; the user interface is
   bilingual (German and English).
 - **Commands:** run frontend commands (`npm run typecheck`, `npm run build`)
-  from `apps/desktop`; run the Rust commands (`cargo check --workspace
+  from `application`; run the Rust commands (`cargo check --workspace
   --all-targets`, `cargo test --workspace`) from the repository root.
 
 ## 9. Exceptions

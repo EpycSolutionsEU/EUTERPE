@@ -16,10 +16,10 @@ dates, features or fixes.
 
 - EUTERPE desktop application: Tauri v2 shell with a React 18 + TypeScript
   (strict) + Vite 5 + Tailwind CSS v4 frontend.
-- `crates/euterpe-core`: platform-independent audio engine and host with macOS,
+- `packages/euterpe-core`: platform-independent audio engine and host with macOS,
   Windows and null platform backends.
-- `crates/euterpe-agent`: headless control-plane and LAN-discovery agent.
-- `crates/euterpe-server`: self-hostable account, cloud-sync and billing backend
+- `packages/euterpe-agent`: headless control-plane and LAN-discovery agent.
+- `packages/euterpe-server`: self-hostable account, cloud-sync and billing backend
   (axum + SQLite).
 - Audio input selection that never switches the system default input
   automatically.
@@ -28,8 +28,14 @@ dates, features or fixes.
   Virtual devices, External devices).
 - Optional virtual audio device support that is never installed by default.
 - Central design-token system (`--euterpe-*` variables) and the reusable EUTERPE
-  component library under `apps/desktop/src/components/euterpe/`.
+  component library under `application/src/components/euterpe/`.
 - Bilingual interface (German / English).
+- Signed desktop auto-updater: the application checks the release feed on
+  startup and installs a newer version after an explicit user confirmation.
+- GitHub Actions release pipeline that builds the application for every
+  supported desktop platform (macOS Apple Silicon and Intel, Linux, Windows),
+  signs the updater artifacts and, for a `v*` tag, publishes a GitHub Release
+  with the change notes and the updater manifest.
 - Adoption of the EpycSolutions Group Development Standard foundation:
   `README.md`, `CONTRIBUTING.md`, `CONTRIBUTORS.md`, `CODE_OF_CONDUCT.md`,
   `SECURITY.md`, `SUPPORT.md`, `CHANGELOG.md`, `LICENSE.md`, `AGENTS.md`.
@@ -48,7 +54,10 @@ dates, features or fixes.
 
 ### Changed
 
-- _none_
+- Repository layout reorganised: the reusable Rust crates moved to
+  `packages/` and the single application moved to `application/`.
+- The Cargo build output is written to `.build/target` (via `.cargo/config.toml`)
+  instead of a `target/` directory next to the sources.
 
 ### Deprecated
 

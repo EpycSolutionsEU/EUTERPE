@@ -1,10 +1,12 @@
 [workspace]
 resolver = "2"
+# The workspace groups the reusable Rust packages under packages/ and the
+# single application (Tauri shell) under application/.
 members = [
-    "crates/euterpe-core",
-    "crates/euterpe-agent",
-    "crates/euterpe-server",
-    "apps/desktop/src-tauri",
+    "packages/euterpe-core",
+    "packages/euterpe-agent",
+    "packages/euterpe-server",
+    "application/src-tauri",
 ]
 
 [workspace.package]

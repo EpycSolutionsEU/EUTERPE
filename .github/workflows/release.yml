@@ -1,0 +1,161 @@
+name: Release
+
+# -----------------------------------------------------------------------------
+# EpycSolutions Group - EUTERPE release pipeline.
+#
+# Trigger model (see docs/operations/euterpe-releases.md):
+#   * push of a version tag `v*`  -> build every desktop platform and publish a
+#     GitHub Release that includes the change notes and the updater manifest
+#     (`latest.json`) consumed by the Tauri updater.
+#   * push to the stable branch `release` -> build every desktop platform and
+#     upload the installers as workflow artifacts only (pre-release check, no
+#     GitHub Release).
+#   * manual run -> same as a push to `release`.
+#
+# Desktop platforms covered: macOS (aarch64 + x86_64), Linux (x86_64) and
+# Windows (x86_64). The Android and iOS targets are not built here: they require
+# mobile signing credentials that are not part of this repository.
+# -----------------------------------------------------------------------------
+
+on:
+  push:
+    tags:
+      - 'v*'
+    branches:
+      - release
+  workflow_dispatch:
+
+# Least privilege: jobs only receive what they need. `contents: write` is
+# required to create and update the GitHub Release.
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.platform }}
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS (Apple Silicon)
+            platform: macos-latest
+            target: aarch64-apple-darwin
+          - name: macOS (Intel)
+            platform: macos-latest
+            target: x86_64-apple-darwin
+          - name: Linux (x86_64)
+            platform: ubuntu-22.04
+            target: ''
+          - name: Windows (x86_64)
+            platform: windows-latest
+            target: ''
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Tauri (Linux) system dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libasound2-dev \
+            patchelf
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - name: Cache Cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            .build/target
+          key: ${{ runner.os }}-${{ matrix.target }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: application/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: application
+        run: npm ci
+
+      - name: Verify the tag matches the application version
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          configured=$(node -p "require('./application/src-tauri/tauri.conf.json').version")
+          if [ "$version" != "$configured" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match tauri.conf.json version ${configured}."
+            exit 1
+          fi
+
+      - name: Extract change notes from CHANGELOG.md
+        id: changelog
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          # Print the body of the matching "## [version]" section, stopping at
+          # the next top-level version heading.
+          awk -v ver="$version" '
+            /^## \[/ { if (found) exit; if (index($0, "[" ver "]") > 0) { found = 1; next } }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "No CHANGELOG.md entry found for version ${version}; add one before tagging." >&2
+            exit 1
+          fi
+          {
+            echo "body<<__EUTERPE_NOTES__"
+            cat release-notes.md
+            echo "__EUTERPE_NOTES__"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build and publish
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: application
+          args: ${{ matrix.target != '' && format('--target {0}', matrix.target) || '' }}
+          includeUpdaterJson: true
+          tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          releaseName: ${{ github.ref_type == 'tag' && format('EUTERPE {0}', github.ref_name) || '' }}
+          releaseBody: ${{ steps.changelog.outputs.body }}
+          releaseDraft: false
+          prerelease: false
+
+      - name: Upload build artifacts
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: euterpe-${{ matrix.name }}
+          path: |
+            .build/target/release/bundle/**
+            .build/target/*/release/bundle/**
+          if-no-files-found: warn
+          retention-days: 14

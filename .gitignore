@@ -99,6 +99,8 @@ secrets/
 !.gitkeep
 # Local secret stores
 *.kdbx
+# Tauri updater signing keys (never commit the private key)
+.tauri/
 
 # =============================================================================
 # 4. Build, distribution, cache and temporary files
@@ -109,6 +111,8 @@ out/
 bin/
 obj/
 target/
+# Cargo build output is redirected here by .cargo/config.toml.
+.build/
 *.tsbuildinfo
 .cache/
 .temp/
@@ -208,3 +212,10 @@ replay_pid*
 !.env.example
 !*.example
 !.gitkeep
+
+# =============================================================================
+# 10. Raw research captures
+# =============================================================================
+# Bulky, machine-specific dumps kept locally only. The derived research notes
+# under research/ are versioned; the raw captures are not.
+research/_raw/

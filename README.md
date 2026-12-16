@@ -55,6 +55,9 @@ development. See [`CHANGELOG.md`](CHANGELOG.md) for the development state.
 - **Self-hostable backend** - account, cloud-sync and billing service
   (`euterpe-server`) with no mandatory external provider.
 - **Bilingual interface** - German and English.
+- **Signed automatic updates** - releases are published for all desktop
+  platforms and installed applications receive signed updates through the Tauri
+  updater (see [Releases](docs/operations/euterpe-releases.md)).
 - **Cross-platform targets** - desktop (Tauri v2) plus Android and iOS.
 
 ## 7. Tech stack
@@ -72,12 +75,12 @@ development. See [`CHANGELOG.md`](CHANGELOG.md) for the development state.
 
 The Cargo workspace contains:
 
-- `crates/euterpe-core` - platform-independent audio engine and host, with the
+- `packages/euterpe-core` - platform-independent audio engine and host, with the
   macOS, Windows and null platform backends.
-- `crates/euterpe-agent` - headless control-plane and LAN-discovery agent.
-- `crates/euterpe-server` - self-hostable account, cloud-sync and billing
+- `packages/euterpe-agent` - headless control-plane and LAN-discovery agent.
+- `packages/euterpe-server` - self-hostable account, cloud-sync and billing
   backend.
-- `apps/desktop/src-tauri` - the thin Tauri v2 desktop shell.
+- `application/src-tauri` - the thin Tauri v2 desktop shell.
 
 ## 8. Prerequisites
 
@@ -98,11 +101,11 @@ git clone https://github.com/EpycSolutionsEU/EUTERPE.git
 cd EUTERPE
 
 # 2. Install frontend dependencies
-cd apps/desktop
+cd application
 npm install
 
 # 3. Build the Rust workspace
-cd ../..
+cd ..
 cargo build
 ```
 
@@ -117,12 +120,12 @@ Repository-wide defaults are defined by:
 
 Application behavior is configured through the EUTERPE settings interface. The
 desktop shell configuration lives in
-[`apps/desktop/src-tauri/tauri.conf.json`](apps/desktop/src-tauri/tauri.conf.json).
+[`application/src-tauri/tauri.conf.json`](application/src-tauri/tauri.conf.json).
 
 ## 11. Development environment
 
 - Any editor or IDE can be used. Formatting is enforced by `.editorconfig`.
-- Run commands from `apps/desktop` for the frontend and from the repository root
+- Run commands from `application` for the frontend and from the repository root
   for the Rust workspace.
 - Code comments are written in English.
 
@@ -130,10 +133,11 @@ Common commands:
 
 | Command | Location | Purpose |
 | --- | --- | --- |
-| `npm run dev` | `apps/desktop` | Start the Vite dev server (frontend only). |
-| `npm run typecheck` | `apps/desktop` | Type-check the frontend. |
-| `npm run build` | `apps/desktop` | Type-check and build the frontend. |
-| `npm run desktop:dev` | `apps/desktop` | Run the full desktop app (Tauri dev). |
+| `npm run dev` | `application` | Start the Vite dev server (frontend only). |
+| `npm run typecheck` | `application` | Type-check the frontend. |
+| `npm run build` | `application` | Type-check and build the frontend. |
+| `npm run desktop:dev` | `application` | Run the full desktop app (Tauri dev). |
+| `npm run desktop:build` | `application` | Build the desktop app (Tauri release). |
 | `cargo check --workspace --all-targets` | repository root | Check the Rust workspace. |
 | `cargo test --workspace` | repository root | Run the Rust tests. |
 
@@ -141,7 +145,7 @@ Common commands:
 
 ```bash
 # Run the full desktop application
-cd apps/desktop
+cd application
 npm run desktop:dev
 
 # Run only the frontend against the Tauri dev URL
@@ -155,11 +159,10 @@ cargo run -p euterpe-server
 
 ```text
 .
-├── apps/
-│   └── desktop/               # Tauri v2 + React frontend and desktop shell
-│       ├── src/               # React + TypeScript application
-│       └── src-tauri/         # Rust desktop shell (Tauri v2)
-├── crates/
+├── application/               # The single EUTERPE application
+│   ├── src/                   # React 18 + TypeScript frontend
+│   └── src-tauri/             # Rust desktop shell (Tauri v2) and configuration
+├── packages/                  # Reusable Rust packages (Cargo workspace members)
 │   ├── euterpe-core/          # Platform-independent audio engine and host
 │   ├── euterpe-agent/         # Headless control-plane / discovery agent
 │   └── euterpe-server/        # Self-hostable account / sync / billing backend
@@ -170,7 +173,7 @@ cargo run -p euterpe-server
 │   ├── security/              # Security, privacy and AI/automation standards
 │   └── standards/             # Binding engineering standards
 ├── agents/                    # Agent Governance Standard (rules, roles, templates)
-├── research/                  # Clean-room research notes
+├── research/                  # Clean-room research notes (raw captures untracked)
 ├── .github/                   # Issue forms, PR template, workflows, labels
 ├── AGENTS.md                  # Entry point for AI agents
 ├── Cargo.toml                 # Rust workspace definition
@@ -187,6 +190,9 @@ cargo run -p euterpe-server
 └── .gitignore
 ```
 
+The Cargo build output is written to `.build/target` (configured in
+[`.cargo/config.toml`](.cargo/config.toml)); it is not part of the source tree.
+
 ## 14. Documentation
 
 - [Documentation index](docs/README.md)
@@ -195,6 +201,7 @@ cargo run -p euterpe-server
 - [Project initialization](docs/development/project-initialization.md)
 - [Git workflow](docs/development/git-workflow.md)
 - [CI/CD](docs/operations/ci-cd.md)
+- [EUTERPE releases](docs/operations/euterpe-releases.md)
 - [Agent Governance Standard](AGENTS.md) and [agent rules](agents/README.md)
 - [EUTERPE research notes](research/OVERVIEW.md)
 
