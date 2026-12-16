@@ -1,0 +1,240 @@
+# EpycSolutions Group - .gitignore
+# -----------------------------------------------------------------------------
+# Purpose: keep the repository clean, prevent accidental commits of secrets,
+# local environments, build artifacts and machine-specific files.
+#
+# The file is grouped into a technology-independent core and clearly marked
+# technology sections. Remove any technology section that does not match the
+# actual stack of the project. Do not add patterns for stacks that are not used.
+#
+# Rule: never ignore source code, required configuration, lockfiles needed for
+# reproducible builds, or files that CI / deployment depends on.
+# -----------------------------------------------------------------------------
+
+# =============================================================================
+# 1. Operating systems
+# =============================================================================
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+.fseventsd
+.DocumentRevisions-V100
+.TemporaryItems
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+*.stackdump
+
+# Linux
+*~
+.directory
+.Trash-*
+
+# =============================================================================
+# 2. Editors and IDEs
+# =============================================================================
+# Visual Studio Code
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+
+# JetBrains (IntelliJ, WebStorm, RustRover, ...)
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+
+# Trae
+.trae/*
+!.trae/rules/
+!.trae/settings.json
+
+# Vim / Emacs / Sublime
+*.swp
+*.swo
+*~
+.*.swp
+\#*\#
+.\#*
+*.sublime-workspace
+*.sublime-project
+
+# =============================================================================
+# 3. Secrets and sensitive data
+# =============================================================================
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.local
+*.secret
+*.secrets
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+credentials.json
+service-account*.json
+*credentials*
+*_rsa
+*_ed25519
+id_rsa*
+id_ed25519*
+*.crt
+!*.crt.example
+secrets/
+!.gitkeep
+# Local secret stores
+*.kdbx
+
+# =============================================================================
+# 4. Build, distribution, cache and temporary files
+# =============================================================================
+build/
+dist/
+out/
+bin/
+obj/
+target/
+*.tsbuildinfo
+.cache/
+.temp/
+.tmp/
+.tmp-*
+tmp/
+*.tmp
+*.bak
+*.orig
+*.rej
+*.log
+logs/
+*.pid
+*.seed
+*.pid.lock
+coverage/
+.nyc_output/
+*.lcov
+*.out
+*.gcda
+*.gcno
+*.prof
+.docker/
+*.tgz
+*.tar.gz
+*.zip
+
+# =============================================================================
+# 5. Node.js / JavaScript / TypeScript
+# =============================================================================
+node_modules/
+.npm/
+.pnpm-store/
+.pnp.*
+.yarn/cache
+.yarn/unplugged
+.yarn/build-state.yml
+.yarn/install-state.gz
+.yarn/patches
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+.nuxt/
+.next/
+.nitro/
+.output/
+.svelte-kit/
+.parcel-cache/
+.eslintcache
+.stylelintcache
+.vite/
+
+# =============================================================================
+# 6. Rust / Cargo / Tauri
+# =============================================================================
+**/target/
+**/*.rs.bk
+Cargo.lock.bak
+# Tauri
+src-tauri/target/
+src-tauri/gen/
+# WebView local storage / generated bundles
+dist-ssr/
+
+# =============================================================================
+# 7. Python
+# =============================================================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+ENV/
+pip-log.txt
+pip-delete-this-directory.txt
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.coverage
+.coverage.*
+htmlcov/
+*.egg-info/
+.eggs/
+build/
+dist/
+wheelhouse/
+site/
+
+# =============================================================================
+# 8. Java / Gradle / Maven
+# =============================================================================
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/**/build/
+.mvn/timing.properties
+.mvn/wrapper/maven-wrapper.jar
+*.class
+*.jar
+*.war
+*.ear
+hs_err_pid*
+replay_pid*
+
+# =============================================================================
+# 9. Databases and local data
+# =============================================================================
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal
+*.sql.gz
+# Local database dumps must never be committed
+*.dump
+*.bak.sql
+
+# =============================================================================
+# 10. OS/Editor generated files kept out but allowed explicitly
+# =============================================================================
+# Keep example configuration files versionable
+!.env.example
+!*.example
+!.gitkeep

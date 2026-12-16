@@ -1,0 +1,76 @@
+name: Improvement
+description: Propose an optimization, refactoring or quality improvement.
+title: "[Improvement]: "
+labels:
+  - "type:improvement"
+  - "status:triage"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for improvements that are neither new features nor defects:
+        performance, maintainability, refactoring, developer experience, etc.
+
+        > [!IMPORTANT]
+        > Do **not** report security vulnerabilities here.
+        > Follow the private process described in [SECURITY.md](../../SECURITY.md).
+
+        > [!NOTE]
+        > GitHub issues are for reproducible project defects, tasks and feature
+        > requests. For individual support requests, contact
+        > [support@epycsolutions-group.eu](mailto:support@epycsolutions-group.eu)
+        > (see [SUPPORT.md](../../SUPPORT.md)). For community questions, use the
+        > [EpycSolutions Group Discord](https://discord.gg/fRQTnHYrek). Do not
+        > submit confidential information.
+  - type: textarea
+    id: current_state
+    attributes:
+      label: Current state
+      description: What is the current situation and why is it suboptimal?
+    validations:
+      required: true
+  - type: textarea
+    id: proposed_improvement
+    attributes:
+      label: Proposed improvement
+      description: What should be changed and how?
+    validations:
+      required: true
+  - type: textarea
+    id: benefit
+    attributes:
+      label: Expected benefit
+      description: Which measurable or qualitative improvement is expected?
+    validations:
+      required: true
+  - type: textarea
+    id: risk
+    attributes:
+      label: Risks and trade-offs
+      description: Optional. Which risks, costs or trade-offs are associated?
+    validations:
+      required: false
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Which area does this improvement primarily target?
+      options:
+        - Performance
+        - Maintainability
+        - Refactoring
+        - Developer experience
+        - Build / CI
+        - Security
+        - Accessibility
+        - Internationalization
+        - Other
+    validations:
+      required: true
+  - type: checkboxes
+    id: acknowledgements
+    attributes:
+      label: Acknowledgements
+      options:
+        - label: I have searched existing issues and this is not a duplicate.
+          required: true

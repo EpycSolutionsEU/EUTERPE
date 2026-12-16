@@ -1,0 +1,76 @@
+name: Task
+description: Track a concrete development or engineering task.
+title: "[Task]: "
+labels:
+  - "type:task"
+  - "status:triage"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for concrete, actionable engineering work that is not a
+        bug, feature request, improvement or documentation change.
+
+        > [!IMPORTANT]
+        > Do **not** report security vulnerabilities here.
+        > Follow the private process described in [SECURITY.md](../../SECURITY.md).
+
+        > [!NOTE]
+        > GitHub issues are for reproducible project defects, tasks and feature
+        > requests. For individual support requests, contact
+        > [support@epycsolutions-group.eu](mailto:support@epycsolutions-group.eu)
+        > (see [SUPPORT.md](../../SUPPORT.md)). For community questions, use the
+        > [EpycSolutions Group Discord](https://discord.gg/fRQTnHYrek). Do not
+        > submit confidential information.
+  - type: textarea
+    id: objective
+    attributes:
+      label: Objective
+      description: What must be done? Describe the concrete task.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Optional. Background, related work, or prior decisions.
+    validations:
+      required: false
+  - type: textarea
+    id: acceptance_criteria
+    attributes:
+      label: Acceptance criteria
+      description: Define verifiable completion criteria.
+      placeholder: |
+        - [ ] Criterion 1
+        - [ ] Criterion 2
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and affected areas
+      description: Optional. Which components, services or repositories are affected?
+    validations:
+      required: false
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies
+      description: Optional. Blocking issues, prerequisites or external dependencies.
+    validations:
+      required: false
+  - type: textarea
+    id: definition_of_done
+    attributes:
+      label: Definition of done
+      description: Optional. Tests, documentation, review and release requirements.
+    validations:
+      required: false
+  - type: checkboxes
+    id: acknowledgements
+    attributes:
+      label: Acknowledgements
+      options:
+        - label: I have searched existing issues and this is not a duplicate.
+          required: true

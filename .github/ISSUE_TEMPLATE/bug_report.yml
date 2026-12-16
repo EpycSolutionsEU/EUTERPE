@@ -1,0 +1,122 @@
+name: Bug Report
+description: Report a reproducible defect in a product, service or repository.
+title: "[Bug]: "
+labels:
+  - "type:bug"
+  - "status:triage"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time to report a bug.
+
+        > [!IMPORTANT]
+        > Do **not** report security vulnerabilities here.
+        > Follow the private process described in [SECURITY.md](../../SECURITY.md).
+
+        > [!NOTE]
+        > GitHub issues are for reproducible project defects, tasks and feature
+        > requests. For individual support requests, contact
+        > [support@epycsolutions-group.eu](mailto:support@epycsolutions-group.eu)
+        > (see [SUPPORT.md](../../SUPPORT.md)). For community questions, use the
+        > [EpycSolutions Group Discord](https://discord.gg/fRQTnHYrek). Do not
+        > submit confidential information.
+
+        Please fill in the fields below as precisely as possible.
+  - type: input
+    id: summary
+    attributes:
+      label: Summary
+      description: A short, clear summary of the defect.
+      placeholder: "Example: Login fails with valid credentials after the latest release."
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: Describe the defect in more detail. What is wrong?
+      placeholder: A clear and concise description of what the bug is.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Ordered steps that reliably reproduce the defect.
+      placeholder: |
+        1. Go to '...'
+        2. Click on '...'
+        3. Scroll down to '...'
+        4. Observe the error
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: What actually happened? Include error messages if available.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Affected version(s)
+      description: Version, commit, or release in which the defect occurs.
+      placeholder: "Example: 1.4.2, commit 1a2b3c4"
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Operating system, runtime, browser, device, or deployment context.
+      placeholder: "Example: macOS 15.2, Node.js 22, Chrome 131, self-hosted"
+    validations:
+      required: true
+  - type: dropdown
+    id: impact
+    attributes:
+      label: Impact
+      description: How severely does this defect affect users?
+      options:
+        - Blocking - product unusable
+        - High - major function broken
+        - Medium - workaround available
+        - Low - cosmetic or minor
+    validations:
+      required: true
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Optional. Drag and drop images here if they help explain the problem.
+      render: markdown
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        Optional. Paste relevant logs.
+
+        > [!WARNING]
+        > Remove secrets, tokens, personal data and other sensitive information before pasting.
+      render: shell
+    validations:
+      required: false
+  - type: checkboxes
+    id: acknowledgements
+    attributes:
+      label: Acknowledgements
+      options:
+        - label: I have searched existing issues and this is not a duplicate.
+          required: true
+        - label: I confirm this report contains no secrets or personal data.
+          required: true
