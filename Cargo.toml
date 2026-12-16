@@ -1,0 +1,32 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/euterpe-core",
+    "crates/euterpe-agent",
+    "crates/euterpe-server",
+    "apps/desktop/src-tauri",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+# EUTERPE is released under the EpycSolutions Group Public Source License v1.0.
+# The license has no SPDX identifier, so the license text file is referenced
+# instead of an SPDX expression.
+license-file = "LICENSE.md"
+authors = ["EpycSolutions"]
+description = "EUTERPE - cross-platform audio management, mixing and streaming platform"
+repository = "https://github.com/EpycSolutionsEU/EUTERPE"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+parking_lot = "0.12"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

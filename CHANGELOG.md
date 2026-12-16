@@ -14,26 +14,37 @@ dates, features or fixes.
 
 ### Added
 
-- Initial EpycSolutions Group Development Standard.
-- Engineering Constitution and standards documentation under `docs/standards/`.
-- Architecture, development, operations and security documentation.
+- EUTERPE desktop application: Tauri v2 shell with a React 18 + TypeScript
+  (strict) + Vite 5 + Tailwind CSS v4 frontend.
+- `crates/euterpe-core`: platform-independent audio engine and host with macOS,
+  Windows and null platform backends.
+- `crates/euterpe-agent`: headless control-plane and LAN-discovery agent.
+- `crates/euterpe-server`: self-hostable account, cloud-sync and billing backend
+  (axum + SQLite).
+- Audio input selection that never switches the system default input
+  automatically.
+- Live RMS and peak level metering computed from real audio samples.
+- Local mixer with grouped, stably ordered sources (System, Applications,
+  Virtual devices, External devices).
+- Optional virtual audio device support that is never installed by default.
+- Central design-token system (`--euterpe-*` variables) and the reusable EUTERPE
+  component library under `apps/desktop/src/components/euterpe/`.
+- Bilingual interface (German / English).
+- Adoption of the EpycSolutions Group Development Standard foundation:
+  `README.md`, `CONTRIBUTING.md`, `CONTRIBUTORS.md`, `CODE_OF_CONDUCT.md`,
+  `SECURITY.md`, `SUPPORT.md`, `CHANGELOG.md`, `LICENSE.md`, `AGENTS.md`.
+- Standards documentation under `docs/` (architecture, development, operations,
+  security, standards).
+- Agent Governance Standard rule set under `agents/` (governance, permissions,
+  security, privacy, data handling, autonomy, human oversight, approvals,
+  development, Git, testing, documentation, communication, tool usage, error
+  handling, auditability, task lifecycle, role definitions, incident response,
+  exceptions) with templates and role definitions.
 - GitHub Issue Forms, pull request template and label system.
-- GitHub Actions CI and pull request validation workflows.
-- Repository foundation files: `README.md`, `CONTRIBUTING.md`,
-  `CONTRIBUTORS.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`.
-- Repository license: EpycSolutions Group Public Source License (`LICENSE.md`).
+- GitHub Actions CI (repository foundation checks + Rust/Node build, typecheck
+  and test) and pull request validation workflows.
 - Editor and Git configuration: `.editorconfig`, `.gitattributes`, `.gitignore`.
-- EpycSolutions Group Agent Governance Standard: `AGENTS.md` as the agent entry
-  point and the `agents/` rule set (governance, permissions, security, privacy,
-  data handling, autonomy, human oversight, approvals, development, Git,
-  testing, documentation, communication, tool usage, error handling,
-  auditability, task lifecycle, role definitions, incident response,
-  exceptions).
-- Agent templates under `agents/templates/` (agent, task, approval, report,
-  incident) and role definitions under `agents/roles/`.
-- Central EpycSolutions Group support, contact and community channels
-  (`SUPPORT.md`), referenced consistently from `README.md`, `SECURITY.md`,
-  `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` and the GitHub issue templates.
+- Repository license: EpycSolutions Group Public Source License (`LICENSE.md`).
 
 ### Changed
 

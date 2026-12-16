@@ -1,0 +1,19 @@
+[package]
+name = "euterpe-agent"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+authors.workspace = true
+description = "Headless EUTERPE audio control agent (control plane + LAN discovery)"
+
+[[bin]]
+name = "euterpe-agent"
+path = "src/main.rs"
+
+[dependencies]
+euterpe-core = { path = "../euterpe-core" }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "net", "sync", "time", "macros", "signal", "io-util"] }
+anyhow = "1.0.105"

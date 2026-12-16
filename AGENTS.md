@@ -151,6 +151,26 @@ Regardless of task, an agent MUST NOT:
 - Project-specific rules MUST document ambition (stricter) rather than
   relaxation (weaker) changes.
 
+### 8.1 EUTERPE project specifics
+
+These project-specific facts apply to agents working on EUTERPE. They do not
+weaken this standard; where they are stricter, they take precedence.
+
+- **Product:** EUTERPE. **Repository:** `EpycSolutionsEU/EUTERPE`. **Default
+  branch:** `dev`; the stable branch is `release`.
+- **Stack:** Tauri v2 desktop shell, a Rust Cargo workspace, a React 18 +
+  TypeScript (strict) + Vite 5 + Tailwind CSS v4 frontend, and a self-hostable
+  axum + SQLite backend.
+- **Source layout:** `apps/desktop/src` (frontend), `apps/desktop/src-tauri`
+  (desktop shell), `crates/euterpe-core` (audio engine and host),
+  `crates/euterpe-agent` (headless control plane), `crates/euterpe-server`
+  (account / sync / billing backend).
+- **Language:** code comments are written in English; the user interface is
+  bilingual (German and English).
+- **Commands:** run frontend commands (`npm run typecheck`, `npm run build`)
+  from `apps/desktop`; run the Rust commands (`cargo check --workspace
+  --all-targets`, `cargo test --workspace`) from the repository root.
+
 ## 9. Exceptions
 
 - Any deviation from this standard MUST follow

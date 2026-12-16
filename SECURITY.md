@@ -63,16 +63,19 @@ put them at risk.
 
 ## Supported versions
 
-Only versions that are currently supported receive security updates. The exact
-support window is defined per project and must be documented here and in the
-project `README.md`.
+Only versions that are currently supported receive security updates.
+
+EUTERPE has not had a public release yet; the current development version is
+`0.1.0`. Until the first release is published, no released version is supported
+and only the current development line receives security fixes. The supported
+version table below MUST be updated with the first public release.
 
 | Version | Supported          |
 | ------- | ------------------ |
-| _tbd_   | _documented per project_ |
+| `0.1.x` | :white_check_mark: (development line, no public release yet) |
 
-If no supported version is documented yet, define it before the first public
-release. Do not invent version numbers.
+Do not invent supported versions. Update this table when a release is tagged (see
+[`docs/operations/release-and-lifecycle.md`](docs/operations/release-and-lifecycle.md)).
 
 ## Security report process
 

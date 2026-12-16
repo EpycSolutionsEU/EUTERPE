@@ -1,0 +1,234 @@
+//! Persistent configuration and saved mixer profiles.
+//!
+//! Configuration is stored as pretty-printed JSON under the platform data
+//! directory, so a user can inspect and back it up. Paired device tokens live
+//! here as well, which is what makes pairing survive a restart.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use crate::audio::mixer::ChannelId;
+use crate::error::{EuterpeError, Result};
+use crate::net::cloud::CloudConfig;
+use crate::net::pairing::PairingState;
+use crate::net::protocol::{DEFAULT_AUDIO_PORT, DEFAULT_CONTROL_PORT};
+
+/// A saved fader/mute state for one channel.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ChannelSetting {
+    /// Channel identity.
+    pub channel: ChannelId,
+    /// Fader gain in dB.
+    pub gain_db: f32,
+    /// Mute flag.
+    pub muted: bool,
+    /// Solo flag.
+    pub solo: bool,
+    /// Routing destinations.
+    pub routes: Vec<String>,
+}
+
+/// A named mixer profile.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Profile {
+    /// Profile name.
+    pub name: String,
+    /// Per-channel settings.
+    pub channels: Vec<ChannelSetting>,
+}
+
+/// A remote device the user has paired with, from the client's point of view.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TrustedPeer {
+    /// Peer device id.
+    pub device_id: String,
+    /// Display name.
+    pub device_name: String,
+    /// Platform string.
+    pub platform: String,
+    /// Session token issued by the peer.
+    pub token: String,
+    /// Last known address (host:port).
+    pub last_address: Option<String>,
+}
+
+/// The EUTERPE application configuration.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Config {
+    /// Stable device id (UUID).
+    pub device_id: String,
+    /// Display name shown to other devices.
+    pub device_name: String,
+    /// Dark theme preference.
+    pub dark_theme: bool,
+    /// Language code, or `system` for the OS language.
+    pub language: String,
+    /// TCP control-plane port.
+    pub control_port: u16,
+    /// UDP audio-plane port.
+    pub audio_port: u16,
+    /// Launch on login.
+    pub launch_at_startup: bool,
+    /// Start minimised to the tray.
+    pub start_minimized: bool,
+    /// Minimise instead of quitting on window close.
+    pub minimize_to_tray: bool,
+    /// Send anonymous error reports.
+    pub error_reporting: bool,
+    /// Show background helper/daemon processes in the local mixer by default.
+    #[serde(default)]
+    pub show_helpers: bool,
+    /// User-selected audio input endpoint (device uid), or `null` to follow the
+    /// operating system's default input. EUTERPE only ever uses this as its own
+    /// capture preference: it never changes the macOS default input and never
+    /// picks another device because one appeared.
+    #[serde(default)]
+    pub preferred_input_device: Option<String>,
+    /// Display name of the selected input, kept so the interface can show a
+    /// readable name while the device is temporarily unavailable.
+    #[serde(default)]
+    pub preferred_input_name: Option<String>,
+    /// Host-side pairing state.
+    pub pairing: PairingState,
+    /// Client-side trusted peers.
+    pub trusted_peers: Vec<TrustedPeer>,
+    /// Saved mixer profiles.
+    pub profiles: Vec<Profile>,
+    /// Account/cloud settings, kept separate from the local audio configuration
+    /// so the product stays fully usable without an account.
+    #[serde(default)]
+    pub cloud: CloudConfig,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Config {
+            device_id: uuid::Uuid::new_v4().to_string(),
+            device_name: default_device_name(),
+            dark_theme: true,
+            language: "system".into(),
+            control_port: DEFAULT_CONTROL_PORT,
+            audio_port: DEFAULT_AUDIO_PORT,
+            launch_at_startup: false,
+            start_minimized: false,
+            minimize_to_tray: true,
+            error_reporting: false,
+            show_helpers: false,
+            preferred_input_device: None,
+            preferred_input_name: None,
+            pairing: PairingState::default(),
+            trusted_peers: Vec::new(),
+            profiles: Vec::new(),
+            cloud: CloudConfig::default(),
+        }
+    }
+}
+
+impl Config {
+    /// Pairing state as a map for the host pairing store.
+    pub fn pairing_tokens(&self) -> HashMap<String, String> {
+        self.pairing.tokens.clone()
+    }
+
+    /// Find a trusted peer by device id.
+    pub fn trusted_peer(&self, device_id: &str) -> Option<&TrustedPeer> {
+        self.trusted_peers.iter().find(|p| p.device_id == device_id)
+    }
+
+    /// Insert or update a trusted peer.
+    pub fn upsert_trusted_peer(&mut self, peer: TrustedPeer) {
+        match self
+            .trusted_peers
+            .iter_mut()
+            .find(|p| p.device_id == peer.device_id)
+        {
+            Some(existing) => *existing = peer,
+            None => self.trusted_peers.push(peer),
+        }
+    }
+}
+
+/// Loads and saves [`Config`] at a fixed path.
+pub struct ConfigStore {
+    path: PathBuf,
+}
+
+impl ConfigStore {
+    /// Store at the platform default location.
+    pub fn default_location() -> Self {
+        ConfigStore {
+            path: data_dir().join("config.json"),
+        }
+    }
+
+    /// Store at an explicit path (used by the headless agent and tests).
+    pub fn at(path: impl Into<PathBuf>) -> Self {
+        ConfigStore { path: path.into() }
+    }
+
+    /// Path of the config file.
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Load the configuration, creating defaults when absent or unreadable.
+    pub fn load(&self) -> Config {
+        match std::fs::read_to_string(&self.path) {
+            Ok(text) => match serde_json::from_str::<Config>(&text) {
+                Ok(config) => config,
+                Err(err) => {
+                    tracing::warn!("config at {} is invalid ({err}); using defaults", self.path.display());
+                    Config::default()
+                }
+            },
+            Err(_) => Config::default(),
+        }
+    }
+
+    /// Persist the configuration, creating parent directories as needed.
+    pub fn save(&self, config: &Config) -> Result<()> {
+        if let Some(parent) = self.path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| {
+                EuterpeError::Config(format!("create {}: {e}", parent.display()))
+            })?;
+        }
+        let text = serde_json::to_string_pretty(config)
+            .map_err(|e| EuterpeError::Config(format!("serialise: {e}")))?;
+        std::fs::write(&self.path, text)
+            .map_err(|e| EuterpeError::Config(format!("write {}: {e}", self.path.display())))?;
+        Ok(())
+    }
+}
+
+/// Platform data directory for EUTERPE.
+pub fn data_dir() -> PathBuf {
+    #[cfg(target_os = "macos")]
+    {
+        if let Some(home) = std::env::var_os("HOME") {
+            return PathBuf::from(home)
+                .join("Library")
+                .join("Application Support")
+                .join("EUTERPE");
+        }
+    }
+    #[cfg(target_os = "windows")]
+    {
+        if let Some(appdata) = std::env::var_os("APPDATA") {
+            return PathBuf::from(appdata).join("EUTERPE");
+        }
+    }
+    if let Some(home) = std::env::var_os("HOME") {
+        return PathBuf::from(home).join(".config").join("euterpe");
+    }
+    PathBuf::from(".euterpe")
+}
+
+fn default_device_name() -> String {
+    std::env::var("HOSTNAME")
+        .ok()
+        .or_else(|| std::env::var("COMPUTERNAME").ok())
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| "EUTERPE Device".to_string())
+}

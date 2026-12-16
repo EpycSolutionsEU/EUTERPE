@@ -1,19 +1,18 @@
 # EpycSolutions Group - Issue template configuration
-# Replace OWNER/REPO with the actual repository below before the first use.
 blank_issues_enabled: false
 contact_links:
   - name: Report a security vulnerability
-    url: https://github.com/OWNER/REPO/security/advisories/new
+    url: https://github.com/EpycSolutionsEU/EUTERPE/security/advisories/new
     about: Report security vulnerabilities privately. Never disclose them in public issues.
   - name: Support
-    url: https://github.com/OWNER/REPO/blob/dev/SUPPORT.md
+    url: https://github.com/EpycSolutionsEU/EUTERPE/blob/dev/SUPPORT.md
     about: Technical questions and problems. Read the support guide for the official channels.
   - name: EpycSolutions Group Discord
     url: https://discord.gg/fRQTnHYrek
     about: Official community and communication platform.
   - name: Questions and discussions
-    url: https://github.com/OWNER/REPO/discussions
+    url: https://github.com/EpycSolutionsEU/EUTERPE/discussions
     about: Ask questions and discuss ideas with the maintainers and community.
   - name: Contribution guide
-    url: https://github.com/OWNER/REPO/blob/dev/CONTRIBUTING.md
+    url: https://github.com/EpycSolutionsEU/EUTERPE/blob/dev/CONTRIBUTING.md
     about: Read the contribution guide before opening a pull request.

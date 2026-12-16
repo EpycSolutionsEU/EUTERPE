@@ -1,0 +1,234 @@
+@import "tailwindcss";
+
+/* Class-based dark mode: the app toggles `.dark` on <html>, matching the
+   persisted `darkTheme` setting instead of the OS preference. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * EUTERPE design tokens.
+ *
+ * The theme is expressed as one set of raw values per mode. Utilities read the
+ * raw variables directly (see `@theme inline` below), so every component
+ * inherits the active mode from <html> without per-component `dark:` classes.
+ *
+ * Palette foundation (requirement 5): Deep Navy + dark slate/graphite surfaces,
+ * a clear blue primary accent, a subtle cyan secondary accent, and neutral
+ * light surfaces. Status colours stay semantic (green/amber/red) and the audio
+ * meters keep their professional level colours.
+ */
+:root {
+  /* Light mode (neutral, high contrast on white surfaces). */
+  color-scheme: light;
+
+  --euterpe-surface: #f4f7fb;
+  --euterpe-surface-raised: #ffffff;
+  --euterpe-surface-overlay: #eef2f9;
+  --euterpe-surface-line: #d7dfec;
+
+  --euterpe-content: #0b1220;
+  --euterpe-content-secondary: #48566d;
+  --euterpe-content-muted: #71839c;
+
+  --euterpe-accent: #2f6bd8;
+  --euterpe-accent-muted: #3f86dd;
+  --euterpe-accent-2: #2f9fb5;
+
+  --euterpe-signal-good: #1f9d69;
+  --euterpe-signal-warn: #b3771a;
+  --euterpe-signal-bad: #d64845;
+
+  /* Audio meter zones: green (nominal), amber (hot), red (critical). These are
+     intentionally identical in both modes because they carry level meaning. */
+  --euterpe-meter-low: #2fbf7a;
+  --euterpe-meter-mid: #e6b23a;
+  --euterpe-meter-high: #ef4d4d;
+}
+
+.dark {
+  /* Dark mode (deep navy foundation). */
+  color-scheme: dark;
+
+  --euterpe-surface: #0b1220;
+  --euterpe-surface-raised: #111c2e;
+  --euterpe-surface-overlay: #17263b;
+  --euterpe-surface-line: #24334c;
+
+  --euterpe-content: #e8eef8;
+  --euterpe-content-secondary: #91a2ba;
+  --euterpe-content-muted: #64758f;
+
+  --euterpe-accent: #3978e5;
+  --euterpe-accent-muted: #4b9be8;
+  --euterpe-accent-2: #48c6d9;
+
+  --euterpe-signal-good: #3ecf8e;
+  --euterpe-signal-warn: #e0a13a;
+  --euterpe-signal-bad: #f2635f;
+}
+
+/*
+ * `inline` binds each utility to the raw variable above, so e.g. `bg-surface`
+ * emits `background-color: var(--euterpe-surface)` and follows the active mode.
+ */
+@theme inline {
+  --color-surface: var(--euterpe-surface);
+  --color-surface-raised: var(--euterpe-surface-raised);
+  --color-surface-overlay: var(--euterpe-surface-overlay);
+  --color-surface-line: var(--euterpe-surface-line);
+
+  --color-content: var(--euterpe-content);
+  --color-content-secondary: var(--euterpe-content-secondary);
+  --color-content-muted: var(--euterpe-content-muted);
+
+  --color-accent: var(--euterpe-accent);
+  --color-accent-muted: var(--euterpe-accent-muted);
+  --color-accent-2: var(--euterpe-accent-2);
+
+  --color-signal-good: var(--euterpe-signal-good);
+  --color-signal-warn: var(--euterpe-signal-warn);
+  --color-signal-bad: var(--euterpe-signal-bad);
+
+  --color-meter-low: var(--euterpe-meter-low);
+  --color-meter-mid: var(--euterpe-meter-mid);
+  --color-meter-high: var(--euterpe-meter-high);
+
+  --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-surface font-sans text-content antialiased;
+    overscroll-behavior: none;
+  }
+
+  /* Scrollbars follow the active mode. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--euterpe-surface-line) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--euterpe-surface-line);
+    border: 2px solid var(--euterpe-surface);
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--euterpe-content-muted);
+  }
+}
+
+@layer components {
+  /* Tauri drag regions: interactive areas opt out of window dragging. */
+  .no-drag {
+    -webkit-app-region: no-drag;
+  }
+
+  /* Legacy convenience classes. New UI should prefer the EUTERPE components in
+     `components/euterpe/`, but these stay valid for incremental migration. */
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-surface-line bg-surface-overlay px-3 py-1.5 text-xs font-medium text-content transition-colors hover:bg-surface-raised focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-surface-overlay motion-reduce:transition-none;
+  }
+
+  .btn-primary {
+    @apply border-accent/40 bg-accent/15 text-accent hover:bg-accent/25 disabled:hover:bg-accent/15;
+  }
+
+  .btn-danger {
+    @apply border-signal-bad/40 bg-signal-bad/10 text-signal-bad hover:bg-signal-bad/20 disabled:hover:bg-signal-bad/10;
+  }
+
+  .field-label {
+    @apply mb-1 block text-xs font-medium text-content-secondary;
+  }
+
+  .input {
+    @apply w-full rounded-md border border-surface-line bg-surface-overlay px-2.5 py-1.5 text-sm text-content placeholder:text-content-muted focus:border-accent/60 focus:outline-none focus:ring-1 focus:ring-accent/40 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .stat-value {
+    @apply font-mono text-sm text-content;
+  }
+
+  .stat-label {
+    @apply text-[11px] font-medium uppercase tracking-wide text-content-muted;
+  }
+
+  /*
+   * EuterpeSlider: one central range-input skin so volume, gain and every
+   * other slider look identical across browsers. Track, thumb and progress all
+   * read the design tokens, so the control follows the active light/dark mode.
+   */
+  .euterpe-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 1.25rem;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .euterpe-slider:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+
+  .euterpe-slider::-webkit-slider-runnable-track {
+    height: 0.375rem;
+    border-radius: 9999px;
+    background: var(--euterpe-surface-line);
+  }
+
+  .euterpe-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    margin-top: -0.25rem;
+    height: 0.875rem;
+    width: 0.875rem;
+    border-radius: 9999px;
+    background: var(--euterpe-content);
+    border: 2px solid var(--euterpe-surface-raised);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+  }
+
+  .euterpe-slider::-moz-range-track {
+    height: 0.375rem;
+    border-radius: 9999px;
+    background: var(--euterpe-surface-line);
+  }
+
+  .euterpe-slider::-moz-range-progress {
+    height: 0.375rem;
+    border-radius: 9999px;
+    background: var(--euterpe-accent);
+  }
+
+  .euterpe-slider::-moz-range-thumb {
+    height: 0.875rem;
+    width: 0.875rem;
+    border-radius: 9999px;
+    background: var(--euterpe-content);
+    border: 2px solid var(--euterpe-surface-raised);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+  }
+
+  .euterpe-slider:focus-visible {
+    outline: 2px solid var(--euterpe-accent);
+    outline-offset: 3px;
+    border-radius: 9999px;
+  }
+}
