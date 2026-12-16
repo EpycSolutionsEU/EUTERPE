@@ -1,0 +1,58 @@
+name: Documentation
+description: Report a documentation defect, gap or required update.
+title: "[Docs]: "
+labels:
+  - "type:documentation"
+  - "status:triage"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for documentation errors, missing content or outdated
+        documentation.
+
+        > [!IMPORTANT]
+        > Do **not** report security vulnerabilities here.
+        > Follow the private process described in [SECURITY.md](../../SECURITY.md).
+  - type: input
+    id: location
+    attributes:
+      label: Location
+      description: Which file, page or section is affected?
+      placeholder: "Example: README.md - Installation"
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Type of documentation issue
+      options:
+        - Incorrect information
+        - Missing content
+        - Outdated content
+        - Unclear or confusing
+        - Broken link
+        - Formatting or structure
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Description of the problem
+      description: What is wrong or missing?
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested improvement
+      description: Optional. What should the documentation say instead?
+    validations:
+      required: false
+  - type: checkboxes
+    id: acknowledgements
+    attributes:
+      label: Acknowledgements
+      options:
+        - label: I have searched existing issues and this is not a duplicate.
+          required: true

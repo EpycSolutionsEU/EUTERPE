@@ -1,0 +1,106 @@
+# Security Policy
+
+Thank you for helping keep EpycSolutions Group projects and their users safe.
+
+Security vulnerabilities must **never** be disclosed publicly. Do not open a
+public issue, pull request, discussion or comment about a suspected
+vulnerability.
+
+---
+
+## Reporting a vulnerability
+
+Report suspected vulnerabilities privately using **GitHub Private Vulnerability
+Reporting**:
+
+1. Open the repository's **Security** tab.
+2. Choose **Report a vulnerability**.
+3. Describe the issue, the affected component and the potential impact.
+
+> [!IMPORTANT]
+> A monitored security contact must be defined before publication.
+> Replace or confirm the placeholder below. Do not publish a placeholder as if
+> it were a real, monitored address.
+
+- **Security contact (alternative):** `<SECURITY_CONTACT_PLACEHOLDER>`
+
+### What to include
+
+- A clear description of the vulnerability and its impact.
+- Affected versions, components or endpoints.
+- Reproduction steps or a proof of concept.
+- Any known mitigating factors or workarounds.
+- Your contact information for follow-up (optional, but helpful).
+
+### What not to include
+
+- Exploit code against third-party systems you do not own.
+- Personal data of other people.
+- Public proof-of-concept links before a fix is released.
+
+## Responsible disclosure
+
+We follow coordinated responsible disclosure:
+
+1. Report the vulnerability privately.
+2. Allow the maintainers reasonable time to investigate and remediate before any
+   public disclosure.
+3. Do not exploit the vulnerability beyond what is necessary to demonstrate it.
+4. Do not access, modify or delete data that does not belong to you.
+5. Coordinate the timing and content of any public disclosure with the
+   maintainers.
+
+We will credit reporters in the release notes if they wish and if it does not
+put them at risk.
+
+## Handling of sensitive information
+
+- Sensitive security information remains private until a fix is released.
+- Access to a report is limited to the maintainers and those who need it.
+- Reports are never stored in public repositories, issues or logs.
+- Personal data in a report is minimized and protected.
+
+## Supported versions
+
+Only versions that are currently supported receive security updates. The exact
+support window is defined per project and must be documented here and in the
+project `README.md`.
+
+| Version | Supported          |
+| ------- | ------------------ |
+| _tbd_   | _documented per project_ |
+
+If no supported version is documented yet, define it before the first public
+release. Do not invent version numbers.
+
+## Security report process
+
+1. **Acknowledgment.** The maintainers acknowledge receipt within a reasonable
+   time.
+2. **Assessment.** The report is triaged for severity and validity.
+3. **Remediation.** A fix is developed, tested and reviewed privately.
+4. **Release.** The fix is released following the release process.
+5. **Disclosure.** A coordinated public disclosure is published after the fix,
+   including a description and credit where appropriate.
+
+## Expected response steps
+
+- Confirm the report and set expectations with the reporter.
+- Keep the reporter informed of material progress.
+- Prioritize according to severity, following the product governance rules.
+- Provide a fix and, where necessary, a mitigation or workaround.
+
+## Security updates
+
+- Security fixes are released as a priority and documented in `CHANGELOG.md`
+  without revealing exploitable details before the fix is available.
+- Critical fixes may be released outside the regular cycle.
+- Updates are distributed through the project's documented update channel.
+- Do not deploy security fixes to production without following the project's
+  change and release process.
+
+## Scope
+
+This policy applies to all EpycSolutions Group repositories. A project may define a
+project-specific `SECURITY.md` with additional details, provided it does not
+weaken this policy.

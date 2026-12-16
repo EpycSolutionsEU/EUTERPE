@@ -1,0 +1,13 @@
+# EpycSolutions Group - Issue template configuration
+# Replace OWNER/REPO with the actual repository below before the first use.
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/OWNER/REPO/security/advisories/new
+    about: Report security vulnerabilities privately. Never disclose them in public issues.
+  - name: Questions and discussions
+    url: https://github.com/OWNER/REPO/discussions
+    about: Ask questions and discuss ideas with the maintainers and community.
+  - name: Contribution guide
+    url: https://github.com/OWNER/REPO/blob/dev/CONTRIBUTING.md
+    about: Read the contribution guide before opening a pull request.

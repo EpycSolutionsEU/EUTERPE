@@ -1,0 +1,160 @@
+name: CI
+
+# -----------------------------------------------------------------------------
+# EpycSolutions Group - base continuous integration workflow.
+#
+# Runs repository foundation checks on every push and pull request targeting
+# the permanent branches `dev` and `release`.
+#
+# The workflow is intentionally technology-agnostic and executable even in a
+# repository without a build system. Stack-specific jobs are added once a
+# technology is detected (see the "stack-detection" job).
+# -----------------------------------------------------------------------------
+
+on:
+  push:
+    branches:
+      - dev
+      - release
+  pull_request:
+    branches:
+      - dev
+      - release
+
+# Least privilege: read-only by default.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  foundation:
+    name: Repository foundation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Verify required repository files
+        shell: bash
+        run: |
+          set -euo pipefail
+          required=(
+            "README.md"
+            "CONTRIBUTING.md"
+            "CONTRIBUTORS.md"
+            "CODE_OF_CONDUCT.md"
+            "SECURITY.md"
+            "CHANGELOG.md"
+            ".editorconfig"
+            ".gitattributes"
+            ".gitignore"
+          )
+          missing=0
+          for file in "${required[@]}"; do
+            if [ ! -f "$file" ]; then
+              echo "::error title=Missing file::Required repository file '$file' is missing."
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Verify documentation structure
+        shell: bash
+        run: |
+          set -euo pipefail
+          required_dirs=(
+            "docs/architecture"
+            "docs/development"
+            "docs/operations"
+            "docs/security"
+            "docs/standards"
+            ".github/ISSUE_TEMPLATE"
+            ".github/workflows"
+          )
+          missing=0
+          for dir in "${required_dirs[@]}"; do
+            if [ ! -d "$dir" ]; then
+              echo "::error title=Missing documentation::Required directory '$dir' is missing."
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Validate YAML files
+        shell: bash
+        run: |
+          set -euo pipefail
+          failed=0
+          # Ruby ships with a YAML parser in its standard library and is
+          # available on GitHub-hosted runners without additional setup.
+          while IFS= read -r -d '' file; do
+            if ! ruby -ryaml -e "YAML.load_file(ARGV[0])" "$file" >/dev/null 2>&1; then
+              echo "::error file=$file::Invalid YAML syntax in '$file'."
+              failed=1
+            fi
+          done < <(find .github docs -type f \( -name '*.yml' -o -name '*.yaml' \) -print0 2>/dev/null)
+          exit "$failed"
+
+      - name: Check editorconfig and gitattributes presence
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f .editorconfig || { echo "::error::.editorconfig is missing."; exit 1; }
+          test -f .gitattributes || { echo "::error::.gitattributes is missing."; exit 1; }
+          echo "Editor and Git configuration present."
+
+  stack-detection:
+    name: Stack detection
+    runs-on: ubuntu-latest
+    outputs:
+      node: ${{ steps.detect.outputs.node }}
+      rust: ${{ steps.detect.outputs.rust }}
+      python: ${{ steps.detect.outputs.python }}
+      java: ${{ steps.detect.outputs.java }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - id: detect
+        name: Detect technology stack
+        shell: bash
+        run: |
+          set -euo pipefail
+          node=false; rust=false; python=false; java=false
+          [ -f package.json ]        && node=true
+          [ -f Cargo.toml ]          && rust=true
+          { [ -f pyproject.toml ] || [ -f requirements.txt ]; } && python=true
+          { [ -f pom.xml ] || [ -f build.gradle ] || [ -f build.gradle.kts ]; } && java=true
+          echo "node=$node"     >> "$GITHUB_OUTPUT"
+          echo "rust=$rust"     >> "$GITHUB_OUTPUT"
+          echo "python=$python" >> "$GITHUB_OUTPUT"
+          echo "java=$java"     >> "$GITHUB_OUTPUT"
+          echo "Detected stack -> node=$node rust=$rust python=$python java=$java"
+
+  # ---------------------------------------------------------------------------
+  # Stack specific jobs.
+  #
+  # These jobs are disabled by default because the repository may not contain a
+  # build system. Enable the relevant job and replace the placeholder commands
+  # with the project's real lint, typecheck, build and test commands once the
+  # stack is known. Do not invent build commands.
+  # ---------------------------------------------------------------------------
+  #
+  # build-and-test:
+  #   name: Build, lint, typecheck and test
+  #   runs-on: ubuntu-latest
+  #   needs: stack-detection
+  #   steps:
+  #     - uses: actions/checkout@v4
+  #     - name: Install dependencies
+  #       run: <install command>
+  #     - name: Lint
+  #       run: <lint command>
+  #     - name: Typecheck
+  #       run: <typecheck command>
+  #     - name: Test
+  #       run: <test command>
