@@ -10,7 +10,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.0-alpha"
 edition = "2021"
 # EUTERPE is released under the EpycSolutions Group Public Source License v1.0.
 # The license has no SPDX identifier, so the license text file is referenced

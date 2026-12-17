@@ -12,6 +12,8 @@ dates, features or fixes.
 
 ## [Unreleased]
 
+## [0.1.0-alpha] - 2026-12-18
+
 ### Added
 
 - EUTERPE desktop application: Tauri v2 shell with a React 18 + TypeScript

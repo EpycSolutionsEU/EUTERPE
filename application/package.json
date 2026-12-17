@@ -1,7 +1,7 @@
 {
   "name": "euterpe-desktop",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.0-alpha",
   "type": "module",
   "description": "EUTERPE cross-platform frontend (React + TypeScript + Tailwind v4) shared by desktop and mobile",
   "license": "SEE LICENSE IN LICENSE.md",
