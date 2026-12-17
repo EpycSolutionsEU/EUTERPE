@@ -932,7 +932,7 @@ dependencies = [
 
 [[package]]
 name = "euterpe-agent"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "anyhow",
  "euterpe-core",
@@ -944,7 +944,7 @@ dependencies = [
 
 [[package]]
 name = "euterpe-core"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -971,7 +971,7 @@ dependencies = [
 
 [[package]]
 name = "euterpe-desktop"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "euterpe-core",
  "parking_lot",
@@ -988,7 +988,7 @@ dependencies = [
 
 [[package]]
 name = "euterpe-server"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "argon2",
  "axum",

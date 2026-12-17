@@ -22,10 +22,10 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject};
 use objc2::{define_class, msg_send, sel, AnyThread, DefinedClass, MainThreadOnly};
 use objc2_app_kit::{
-    NSButton, NSButtonType, NSCellImagePosition, NSControl, NSImage, NSImageScaling, NSImageView,
-    NSPopover, NSPopoverBehavior, NSProgressIndicator, NSProgressIndicatorStyle, NSSlider,
-    NSStatusBar, NSStatusBarButton, NSStatusItem, NSTextField, NSVariableStatusItemLength, NSView,
-    NSViewController,
+    NSApplication, NSButton, NSButtonType, NSCellImagePosition, NSControl, NSImage, NSImageScaling,
+    NSImageView, NSPopover, NSPopoverBehavior, NSProgressIndicator, NSProgressIndicatorStyle,
+    NSSlider, NSStatusBar, NSStatusBarButton, NSStatusItem, NSTextField, NSVariableStatusItemLength,
+    NSView, NSViewController,
 };
 use objc2_foundation::{
     ns_string, MainThreadMarker, NSData, NSInteger, NSObjectProtocol, NSPoint, NSRect, NSRectEdge,
@@ -280,6 +280,11 @@ impl MixerController {
             iv.popover.close();
             return;
         }
+        // Bring the application to the front first. Clicking the status item of
+        // an inactive app would otherwise only activate it, so the first click
+        // appeared to do nothing and the transient popover did not dismiss on an
+        // outside click until the app was active. Activating here fixes both.
+        NSApplication::sharedApplication(self.mtm()).activate();
         // The worker thread keeps the content current, so opening never has to
         // query the host on the main thread.
         let bounds = iv.button.bounds();

@@ -35,6 +35,25 @@ dates, features or fixes.
 ### Changed
 
 - _none_
+## [0.1.0-alpha.2] - 2026-12-18
+
+### Fixed
+
+- Windows: the application did not open at all. The WASAPI backend initialised
+  the process main thread as a multi-threaded apartment (MTA), which conflicts
+  with the single-threaded apartment WebView2 requires, so the window could not
+  be created. All Windows audio COM calls now run on a dedicated MTA thread and
+  the UI thread stays in a single-threaded apartment.
+- macOS: the menu bar mixer icon needed two clicks to open and did not close when
+  clicking elsewhere ([#1](https://github.com/EpycSolutionsEU/EUTERPE/issues/1),
+  [#2](https://github.com/EpycSolutionsEU/EUTERPE/issues/2)). The application is
+  now activated before the popover is shown, so the first click opens it and the
+  transient popover dismisses on an outside click.
+- macOS: closing the main window quit the whole application and removed the menu
+  bar mixer ([#3](https://github.com/EpycSolutionsEU/EUTERPE/issues/3)). The main
+  window now hides instead of closing, keeping the audio host and the menu bar
+  status item running; clicking the Dock icon brings the window back.
+
 ## [0.1.0-alpha.1] - 2026-12-18
 
 ### Fixed

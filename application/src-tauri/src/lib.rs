@@ -33,7 +33,7 @@ pub fn run() {
         }
     };
 
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .manage(app_state)
@@ -70,6 +70,20 @@ pub fn run() {
                 }
             });
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            // On macOS the mixer lives in the menu bar, so closing the main
+            // window must not quit the application: hiding it keeps the audio
+            // host and the status item alive. The window is brought back from
+            // the Dock icon (see the run-event handler below). On other
+            // platforms there is no menu bar mixer, so closing quits normally.
+            #[cfg(target_os = "macos")]
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (window, event);
         })
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
@@ -140,6 +154,24 @@ pub fn run() {
             cloud::cloud_cancel_subscription,
             cloud::cloud_open_url,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running EUTERPE");
+        .build(tauri::generate_context!())
+        .expect("error while building EUTERPE");
+
+    app.run(|app_handle, event| {
+        #[cfg(target_os = "macos")]
+        {
+            // Clicking the Dock icon after the main window was hidden brings it
+            // back. macOS is the only platform with a Dock and a menu bar mixer.
+            if let tauri::RunEvent::Reopen { .. } = event {
+                if let Some(window) = app_handle.get_webview_window("main") {
+                    let _ = window.show();
+                    let _ = window.set_focus();
+                }
+            }
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = (app_handle, event);
+        }
+    });
 }
