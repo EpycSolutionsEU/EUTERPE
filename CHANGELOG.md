@@ -35,6 +35,16 @@ dates, features or fixes.
 ### Changed
 
 - _none_
+## [0.1.0-alpha.1] - 2026-12-18
+
+### Fixed
+
+- Windows MSI (WiX) bundling failed with `optional pre-release identifier in app
+  version must be numeric-only`. The WiX/MSI version is now set explicitly
+  (`bundle.windows.wix.version`) and no longer derived from the application
+  version, so the release-channel suffix can be kept everywhere else while the
+  Windows installer uses a numeric-only version.
+
 ## [0.1.0-alpha] - 2026-12-18
 
 ### Added
