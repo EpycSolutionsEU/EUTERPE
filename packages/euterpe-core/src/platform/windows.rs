@@ -12,15 +12,17 @@
 //! (that lives in the undocumented `IPolicyConfig`), so
 //! `default_device_switch` is reported as `false` rather than faked.
 
-use std::sync::Arc;
-
 use parking_lot::Mutex;
 use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
-use windows::Win32::Foundation::{BOOL, CloseHandle, HWND, RPC_E_CHANGED_MODE, S_OK};
+use windows::Win32::Foundation::{CloseHandle, RPC_E_CHANGED_MODE, S_OK};
+use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
 use windows::Win32::Media::Audio::{
-    eCapture, eConsole, eMultimedia, eRender, IAudioEndpointVolume, IAudioSessionControl2,
+    AudioSessionStateActive, DEVICE_STATE_ACTIVE, IAudioClient, IAudioSessionControl2,
     IAudioSessionEnumerator, IAudioSessionManager2, IMMDevice, IMMDeviceEnumerator,
-    ISimpleAudioVolume, MMDeviceEnumerator,
+    ISimpleAudioVolume, MMDeviceEnumerator, eCapture, eMultimedia, eRender,
+};
+use windows::Win32::System::Com::StructuredStorage::{
+    PropVariantClear, PropVariantToStringAlloc,
 };
 use windows::Win32::System::Com::{
     CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree, STGM_READ,
@@ -28,7 +30,7 @@ use windows::Win32::System::Com::{
 use windows::Win32::System::Threading::{
     OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
-use windows::core::{Interface, PWSTR};
+use windows::core::{HSTRING, Interface, PWSTR};
 
 use crate::audio::backend::{AudioBackend, checked_volume};
 use crate::audio::types::{
@@ -50,12 +52,11 @@ impl ComGuard {
     fn new() -> Result<Self> {
         unsafe {
             let hr = CoInitializeEx(None, COINIT_MULTITHREADED);
-            // S_FALSE means already initialised on this thread; RPC_E_CHANGED_MODE
-            // means a different apartment model was set up already, which is fine
-            // as long as we only use the objects from our own threads.
-            if hr == S_OK || hr == RPC_E_CHANGED_MODE {
-                Ok(ComGuard)
-            } else if hr.0 == 1 {
+            // S_FALSE (already initialised on this thread) and
+            // RPC_E_CHANGED_MODE (another apartment model is already set up on
+            // this thread) both mean COM is usable, so they are treated as
+            // success.
+            if hr == S_OK || hr == RPC_E_CHANGED_MODE || hr.0 == 1 {
                 Ok(ComGuard)
             } else {
                 Err(EuterpeError::Backend(format!(
@@ -67,11 +68,24 @@ impl ComGuard {
     }
 }
 
+/// A session volume interface plus the marker that lets it live in shared state.
+///
+/// The sessions are created inside a multi-threaded apartment
+/// (`COINIT_MULTITHREADED`), so the underlying COM object is free-threaded and
+/// safe to call from any thread. The `windows` crate cannot know the apartment
+/// model and therefore marks interface pointers as `!Send`, which this wrapper
+/// re-asserts explicitly.
+struct SendVolume(ISimpleAudioVolume);
+
+// SAFETY: the object is created in a multi-threaded apartment, so its COM
+// interface is agile and may be used from any thread.
+unsafe impl Send for SendVolume {}
+
 struct SessionEntry {
     /// Stable id exposed to the UI.
     id: String,
     /// The controllable volume interface.
-    volume: ISimpleAudioVolume,
+    volume: SendVolume,
 }
 
 fn euterpe_err(context: &str, err: windows::core::Error) -> EuterpeError {
@@ -134,9 +148,28 @@ impl WindowsBackend {
     fn friendly_name(device: &IMMDevice) -> Option<String> {
         unsafe {
             let store = device.OpenPropertyStore(STGM_READ).ok()?;
-            let value = store.GetValue(&PKEY_Device_FriendlyName).ok()?;
-            let pwstr = windows::Win32::System::Variant::PROPVARIANT::to_string(&value).ok()?;
-            Some(pwstr)
+            let mut value = store.GetValue(&PKEY_Device_FriendlyName).ok()?;
+            let name = PropVariantToStringAlloc(&value).ok().map(pwstr_to_string);
+            let _ = PropVariantClear(&mut value);
+            name
+        }
+    }
+
+    /// Channel count and sample rate from the endpoint's shared-mode mix format.
+    fn device_format(device: &IMMDevice) -> (u16, u32) {
+        unsafe {
+            let client: IAudioClient = match device.Activate(CLSCTX_ALL, None) {
+                Ok(client) => client,
+                Err(_) => return (0, 0),
+            };
+            let format = match client.GetMixFormat() {
+                Ok(format) => format,
+                Err(_) => return (0, 0),
+            };
+            let channels = (*format).nChannels;
+            let sample_rate = (*format).nSamplesPerSec;
+            CoTaskMemFree(Some(format as *const _));
+            (channels, sample_rate)
         }
     }
 
@@ -179,15 +212,15 @@ impl WindowsBackend {
         };
         let mut collected = Vec::new();
         for index in 0..count {
-            let control: IAudioSessionControl2 = match unsafe { enumerator.GetSession(index) } {
+            let control: IAudioSessionControl2 = match unsafe { enumerator.GetSession(index) }
+                .and_then(|c| c.cast())
+            {
                 Ok(c) => c,
                 Err(_) => continue,
             };
             // Skip the system sounds session and our own process.
-            if let Ok(state) = unsafe { control.IsSystemSoundsSession() } {
-                if state == S_OK {
-                    continue;
-                }
+            if unsafe { control.IsSystemSoundsSession() } == S_OK {
+                continue;
             }
             let volume: ISimpleAudioVolume = match control.cast() {
                 Ok(v) => v,
@@ -199,7 +232,7 @@ impl WindowsBackend {
             if id.is_empty() {
                 continue;
             }
-            collected.push(SessionEntry { id, volume });
+            collected.push(SessionEntry { id, volume: SendVolume(volume) });
         }
         *self.sessions.lock() = collected;
         Ok(())
@@ -211,14 +244,14 @@ fn process_image_name(pid: u32) -> Option<String> {
         let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
         let mut buffer = [0u16; 1024];
         let mut size = buffer.len() as u32;
-        let ok = QueryFullProcessImageNameW(
+        let result = QueryFullProcessImageNameW(
             handle,
             Default::default(),
             PWSTR(buffer.as_mut_ptr()),
             &mut size,
         );
         let _ = CloseHandle(handle);
-        if ok.as_bool() {
+        if result.is_ok() {
             Some(String::from_utf16_lossy(&buffer[..size as usize]))
         } else {
             None
@@ -255,14 +288,15 @@ impl AudioBackend for WindowsBackend {
 
     fn devices(&self) -> Result<Vec<AudioDevice>> {
         let enumerator = Self::enumerator()?;
-        let default_in = Self::default_endpoint(Direction::Input).ok().and_then(|d| Self::device_id(&d));
+        let default_in =
+            Self::default_endpoint(Direction::Input).ok().and_then(|d| Self::device_id(&d));
         let default_out =
             Self::default_endpoint(Direction::Output).ok().and_then(|d| Self::device_id(&d));
         let mut devices = Vec::new();
         for direction in [Direction::Input, Direction::Output] {
             let collection = unsafe {
                 enumerator
-                    .EnumAudioEndpoints(Self::flow(direction), windows::Win32::Media::Audio::DEVICE_STATE_ACTIVE)
+                    .EnumAudioEndpoints(Self::flow(direction), DEVICE_STATE_ACTIVE)
                     .map_err(|e| euterpe_err("EnumAudioEndpoints", e))?
             };
             let count = unsafe { collection.GetCount().map_err(|e| euterpe_err("GetCount", e))? };
@@ -284,8 +318,7 @@ impl AudioBackend for WindowsBackend {
                     }
                     Err(_) => (None, None),
                 };
-                let channels = unsafe { device.GetChannelCount() }.unwrap_or(0) as u16;
-                let sample_rate = unsafe { device.GetSampleRate() }.unwrap_or(0.0) as u32;
+                let (channels, sample_rate) = Self::device_format(&device);
                 let is_default = match direction {
                     Direction::Input => default_in.as_deref() == Some(id.as_str()),
                     Direction::Output => default_out.as_deref() == Some(id.as_str()),
@@ -346,7 +379,8 @@ impl AudioBackend for WindowsBackend {
     fn set_device_volume(&self, id: &DeviceId, direction: Direction, volume: f32) -> Result<()> {
         let volume = checked_volume(volume)?;
         let enumerator = Self::enumerator()?;
-        let device = unsafe { enumerator.GetDevice(id) }
+        let id_wide = HSTRING::from(id.as_str());
+        let device = unsafe { enumerator.GetDevice(&id_wide) }
             .map_err(|_| EuterpeError::NotFound(format!("device {id}")))?;
         let endpoint = Self::endpoint_volume(&device)?;
         unsafe { endpoint.SetMasterVolumeLevelScalar(volume, std::ptr::null()) }
@@ -357,7 +391,8 @@ impl AudioBackend for WindowsBackend {
 
     fn set_device_mute(&self, id: &DeviceId, direction: Direction, muted: bool) -> Result<()> {
         let enumerator = Self::enumerator()?;
-        let device = unsafe { enumerator.GetDevice(id) }
+        let id_wide = HSTRING::from(id.as_str());
+        let device = unsafe { enumerator.GetDevice(&id_wide) }
             .map_err(|_| EuterpeError::NotFound(format!("device {id}")))?;
         let endpoint = Self::endpoint_volume(&device)?;
         unsafe { endpoint.SetMute(muted, std::ptr::null()) }
@@ -370,15 +405,16 @@ impl AudioBackend for WindowsBackend {
         self.refresh_sessions()?;
         let device = Self::default_endpoint(Direction::Output)?;
         let manager = Self::session_manager(&device)?;
-        let enumerator: IAudioSessionEnumerator =
-            unsafe { manager.GetSessionEnumerator() }.map_err(|e| euterpe_err("GetSessionEnumerator", e))?;
+        let enumerator: IAudioSessionEnumerator = unsafe { manager.GetSessionEnumerator() }
+            .map_err(|e| euterpe_err("GetSessionEnumerator", e))?;
         let count = unsafe { enumerator.GetCount() }.map_err(|e| euterpe_err("GetCount", e))?;
         let mut out = Vec::new();
         for index in 0..count {
-            let control: IAudioSessionControl2 = match unsafe { enumerator.GetSession(index) } {
-                Ok(c) => c,
-                Err(_) => continue,
-            };
+            let control: IAudioSessionControl2 =
+                match unsafe { enumerator.GetSession(index) }.and_then(|c| c.cast()) {
+                    Ok(c) => c,
+                    Err(_) => continue,
+                };
             if unsafe { control.IsSystemSoundsSession() } == S_OK {
                 continue;
             }
@@ -396,9 +432,8 @@ impl AudioBackend for WindowsBackend {
             let level = unsafe { volume.GetMasterVolume() }.ok();
             let muted = unsafe { volume.GetMute() }.ok().map(|b| b.as_bool());
             let state = unsafe { control.GetState() }.ok();
-            let is_outputting = state
-                .map(|s| s == windows::Win32::Media::Audio::AudioSessionStateActive)
-                .unwrap_or(false);
+            let is_outputting =
+                state.map(|s| s == AudioSessionStateActive).unwrap_or(false);
             out.push(AudioProcess {
                 id: session_id,
                 name,
@@ -423,7 +458,7 @@ impl AudioBackend for WindowsBackend {
             .iter()
             .find(|s| s.id == id)
             .ok_or_else(|| EuterpeError::NotFound(format!("session {id}")))?;
-        unsafe { entry.volume.SetMasterVolume(volume, std::ptr::null()) }
+        unsafe { entry.volume.0.SetMasterVolume(volume, std::ptr::null()) }
             .map_err(|e| euterpe_err("SetMasterVolume", e))
     }
 
@@ -434,7 +469,7 @@ impl AudioBackend for WindowsBackend {
             .iter()
             .find(|s| s.id == id)
             .ok_or_else(|| EuterpeError::NotFound(format!("session {id}")))?;
-        unsafe { entry.volume.SetMute(muted, std::ptr::null()) }
+        unsafe { entry.volume.0.SetMute(muted, std::ptr::null()) }
             .map_err(|e| euterpe_err("SetMute", e))
     }
 
@@ -444,17 +479,3 @@ impl AudioBackend for WindowsBackend {
         Ok(MeterReading::status(MeterStatus::Unsupported))
     }
 }
-
-// BOOL is used indirectly through the windows crate; keep the import meaningful.
-#[allow(dead_code)]
-fn _assert_bool_used(b: BOOL) -> bool {
-    b.as_bool()
-}
-
-// HWND is referenced by Activate's optional completion handler parameters.
-#[allow(dead_code)]
-type UnusedHwnd = HWND;
-
-// Arc is used by the platform factory signature.
-#[allow(dead_code)]
-type UnusedArc = Arc<()>;
