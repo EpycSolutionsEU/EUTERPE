@@ -41,6 +41,7 @@ MUST NOT be created.
 ├── CONTRIBUTORS.md
 ├── CODE_OF_CONDUCT.md
 ├── SECURITY.md
+├── SUPPORT.md
 ├── CHANGELOG.md
 ├── LICENSE.md
 ├── AGENTS.md
@@ -75,6 +76,7 @@ MUST NOT be created.
 | `docs/standards/` | Binding engineering standards. |
 | `AGENTS.md` | Entry point that routes AI agents to the agent rules. |
 | `agents/` | Agent Governance Standard rules, templates and role definitions. |
+| `SUPPORT.md` | Central support, contact and community channels. |
 | Root documents | Community, security and process documents. |
 
 ## 5. Rules

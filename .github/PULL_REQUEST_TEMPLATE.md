@@ -74,6 +74,7 @@ None
 - [ ] The branch follows the naming conventions (`feature/`, `fix/`, `hotfix/`, `refactor/`, `docs/`, `test/`, `chore/`).
 - [ ] Commits follow Conventional Commits.
 - [ ] The change is focused and does not include unrelated modifications.
+- [ ] I have read and followed [CONTRIBUTING.md](../CONTRIBUTING.md).
 - [ ] All CI checks pass.
 - [ ] The change was self-reviewed.
 - [ ] Required reviewers were requested.

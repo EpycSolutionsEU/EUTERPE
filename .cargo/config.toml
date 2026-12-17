@@ -1,0 +1,9 @@
+# Cargo configuration for the EUTERPE workspace.
+#
+# The build output is redirected from the default ./target to .build/target so
+# that the repository root stays clean and every generated artifact lives in a
+# single ignored directory. Paths are resolved relative to this file's
+# directory (the repository root).
+
+[build]
+target-dir = ".build/target"

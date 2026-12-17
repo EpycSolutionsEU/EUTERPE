@@ -14,6 +14,14 @@ body:
         > [!IMPORTANT]
         > Do **not** report security vulnerabilities here.
         > Follow the private process described in [SECURITY.md](../../SECURITY.md).
+
+        > [!NOTE]
+        > GitHub issues are for reproducible project defects, tasks and feature
+        > requests. For individual support requests, contact
+        > [support@epycsolutions-group.eu](mailto:support@epycsolutions-group.eu)
+        > (see [SUPPORT.md](../../SUPPORT.md)). For community questions, use the
+        > [EpycSolutions Group Discord](https://discord.gg/fRQTnHYrek). Do not
+        > submit confidential information.
   - type: textarea
     id: objective
     attributes:

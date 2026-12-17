@@ -34,6 +34,8 @@ highest authority within the standard.
 | [Project Initialization](development/project-initialization.md) | Bootstrapping new repositories |
 | [Git Workflow](development/git-workflow.md) | Branches, commits, reviews, merges |
 | [Dependency and Open Source Management](development/dependency-and-open-source.md) | Dependencies, licenses, supply chain |
+| [EUTERPE Implementation Report](development/implementation-report.md) | Project record: implemented features and limitations |
+| [EUTERPE Integration Report](development/integration-report.md) | Project record: adoption of the group standard |
 
 ### Operations (`docs/operations/`)
 
@@ -43,6 +45,7 @@ highest authority within the standard.
 | [Branch Protection](operations/branch-protection.md) | Required GitHub settings |
 | [DevOps and Infrastructure](operations/devops-and-infrastructure.md) | Environments, deployment, observability |
 | [Release and Lifecycle](operations/release-and-lifecycle.md) | Stages, versioning, deprecation, EOL |
+| [EUTERPE Releases](operations/euterpe-releases.md) | Project release pipeline, signing and updater feed |
 
 ### Security (`docs/security/`)
 

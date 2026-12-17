@@ -1,0 +1,464 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		09BF94C12F364E817C2362F8 /* libapp.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D4A7AD32EE73824FB74DA8F3 /* libapp.a */; };
+		1D65127B18E3EDACE540D3CD /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B8191D2776ED2C60387F34FC /* CoreGraphics.framework */; };
+		2467C122F9BBDC63D4BE9B8D /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7F3CDB0A5CD5ABAA05C7D3A3 /* UIKit.framework */; };
+		5E88A2D4DC2EDEE5A28AF291 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F2AB72C3BF6363667CBDAC56 /* WebKit.framework */; };
+		68676040450F28C29A88268E /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 4E3228971203599E6454952C /* LaunchScreen.storyboard */; };
+		90CF5D099926BEDDFBAB8462 /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = ACB506609D4CFBBCFFB1E894 /* QuartzCore.framework */; };
+		9708A11E923CE7153C7C7BB4 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CAE60C5911E1EBD141D4DA0B /* Metal.framework */; };
+		9C5480B3E0119837F234614F /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9E06598E963E773FBE064288 /* Security.framework */; };
+		CD1F786057F5EFE44FFC420D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D7494B79BAB217B066EABA86 /* Assets.xcassets */; };
+		D9F54C7D6746C022FFAAF759 /* main.mm in Sources */ = {isa = PBXBuildFile; fileRef = 07DAB73F02AD065BAB07AF6C /* main.mm */; };
+		EB101F35C44E2BC65CC69127 /* assets in Resources */ = {isa = PBXBuildFile; fileRef = 8F24A0F3CACECC8D73F74B19 /* assets */; };
+		F8A2F3026CCEE799BDBDF795 /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 55A43CB6B26128C6547BB2DD /* MetalKit.framework */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		076E5B616A3CDCE2F88A55EA /* lib.rs */ = {isa = PBXFileReference; path = lib.rs; sourceTree = "<group>"; };
+		07DAB73F02AD065BAB07AF6C /* main.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = main.mm; sourceTree = "<group>"; };
+		0AA1B1456E650C32A3B097C4 /* main.rs */ = {isa = PBXFileReference; path = main.rs; sourceTree = "<group>"; };
+		1A88725E2B72C1ED8FD76F0A /* commands.rs */ = {isa = PBXFileReference; path = commands.rs; sourceTree = "<group>"; };
+		28B36369948911364AA40818 /* euterpe-desktop_iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "euterpe-desktop_iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		4E3228971203599E6454952C /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
+		55A43CB6B26128C6547BB2DD /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
+		7F3CDB0A5CD5ABAA05C7D3A3 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
+		8F24A0F3CACECC8D73F74B19 /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = assets; sourceTree = SOURCE_ROOT; };
+		93911DE401317E34AD28A4A9 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		9E06598E963E773FBE064288 /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
+		A4ED7ACFDE4264D8F7C72604 /* state.rs */ = {isa = PBXFileReference; path = state.rs; sourceTree = "<group>"; };
+		ACB506609D4CFBBCFFB1E894 /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
+		B8191D2776ED2C60387F34FC /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
+		C61502D5CCE50A7EA670C403 /* euterpe-desktop_iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "euterpe-desktop_iOS.entitlements"; sourceTree = "<group>"; };
+		CAE60C5911E1EBD141D4DA0B /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
+		D046D89924E3717EAA60CFED /* bindings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = bindings.h; sourceTree = "<group>"; };
+		D4A7AD32EE73824FB74DA8F3 /* libapp.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = libapp.a; sourceTree = "<group>"; };
+		D7494B79BAB217B066EABA86 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		F2AB72C3BF6363667CBDAC56 /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		26267B959A73E6C909DD282F /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				09BF94C12F364E817C2362F8 /* libapp.a in Frameworks */,
+				1D65127B18E3EDACE540D3CD /* CoreGraphics.framework in Frameworks */,
+				9708A11E923CE7153C7C7BB4 /* Metal.framework in Frameworks */,
+				F8A2F3026CCEE799BDBDF795 /* MetalKit.framework in Frameworks */,
+				90CF5D099926BEDDFBAB8462 /* QuartzCore.framework in Frameworks */,
+				9C5480B3E0119837F234614F /* Security.framework in Frameworks */,
+				2467C122F9BBDC63D4BE9B8D /* UIKit.framework in Frameworks */,
+				5E88A2D4DC2EDEE5A28AF291 /* WebKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		10B7275B0261E020F4D00B5D /* euterpe-desktop */ = {
+			isa = PBXGroup;
+			children = (
+				07DAB73F02AD065BAB07AF6C /* main.mm */,
+				A56E5F8BDFB323A18326533F /* bindings */,
+			);
+			path = "euterpe-desktop";
+			sourceTree = "<group>";
+		};
+		65DE06D30CB341C3C6BA3286 /* src */ = {
+			isa = PBXGroup;
+			children = (
+				1A88725E2B72C1ED8FD76F0A /* commands.rs */,
+				076E5B616A3CDCE2F88A55EA /* lib.rs */,
+				0AA1B1456E650C32A3B097C4 /* main.rs */,
+				A4ED7ACFDE4264D8F7C72604 /* state.rs */,
+			);
+			name = src;
+			path = ../../src;
+			sourceTree = "<group>";
+		};
+		6B56CF8D1862F35868673CE8 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				B8191D2776ED2C60387F34FC /* CoreGraphics.framework */,
+				D4A7AD32EE73824FB74DA8F3 /* libapp.a */,
+				CAE60C5911E1EBD141D4DA0B /* Metal.framework */,
+				55A43CB6B26128C6547BB2DD /* MetalKit.framework */,
+				ACB506609D4CFBBCFFB1E894 /* QuartzCore.framework */,
+				9E06598E963E773FBE064288 /* Security.framework */,
+				7F3CDB0A5CD5ABAA05C7D3A3 /* UIKit.framework */,
+				F2AB72C3BF6363667CBDAC56 /* WebKit.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		723FCF3936C005A46DD7807F = {
+			isa = PBXGroup;
+			children = (
+				8F24A0F3CACECC8D73F74B19 /* assets */,
+				D7494B79BAB217B066EABA86 /* Assets.xcassets */,
+				4E3228971203599E6454952C /* LaunchScreen.storyboard */,
+				F44A5FAD744CF1DDFFF87D74 /* euterpe-desktop_iOS */,
+				9BC62A958A3EF8BFBEC64837 /* Externals */,
+				C7F1AD565FE50289B92F3D1A /* Sources */,
+				65DE06D30CB341C3C6BA3286 /* src */,
+				6B56CF8D1862F35868673CE8 /* Frameworks */,
+				E3EFC4BD9F0068B7923263A8 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		9BC62A958A3EF8BFBEC64837 /* Externals */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = Externals;
+			sourceTree = "<group>";
+		};
+		A56E5F8BDFB323A18326533F /* bindings */ = {
+			isa = PBXGroup;
+			children = (
+				D046D89924E3717EAA60CFED /* bindings.h */,
+			);
+			path = bindings;
+			sourceTree = "<group>";
+		};
+		C7F1AD565FE50289B92F3D1A /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				10B7275B0261E020F4D00B5D /* euterpe-desktop */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		E3EFC4BD9F0068B7923263A8 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				28B36369948911364AA40818 /* euterpe-desktop_iOS.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		F44A5FAD744CF1DDFFF87D74 /* euterpe-desktop_iOS */ = {
+			isa = PBXGroup;
+			children = (
+				C61502D5CCE50A7EA670C403 /* euterpe-desktop_iOS.entitlements */,
+				93911DE401317E34AD28A4A9 /* Info.plist */,
+			);
+			path = "euterpe-desktop_iOS";
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		94375B68E1BEB8D4D0D6E965 /* euterpe-desktop_iOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8A72B1449AA4E4C90C3CE3EA /* Build configuration list for PBXNativeTarget "euterpe-desktop_iOS" */;
+			buildPhases = (
+				7596D60FE3310159CC472DFC /* Build Rust Code */,
+				B31F40B286BAD34C4ED01E8E /* Sources */,
+				EC1A6ED16A5E4B18F63C2196 /* Resources */,
+				26267B959A73E6C909DD282F /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "euterpe-desktop_iOS";
+			packageProductDependencies = (
+			);
+			productName = "euterpe-desktop_iOS";
+			productReference = 28B36369948911364AA40818 /* euterpe-desktop_iOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		2F15B62E2CD5A0F6AD0D3B6D /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = 63C528C8151666E1692931A6 /* Build configuration list for PBXProject "euterpe-desktop" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 723FCF3936C005A46DD7807F;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = E3EFC4BD9F0068B7923263A8 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				94375B68E1BEB8D4D0D6E965 /* euterpe-desktop_iOS */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		EC1A6ED16A5E4B18F63C2196 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CD1F786057F5EFE44FFC420D /* Assets.xcassets in Resources */,
+				68676040450F28C29A88268E /* LaunchScreen.storyboard in Resources */,
+				EB101F35C44E2BC65CC69127 /* assets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		7596D60FE3310159CC472DFC /* Build Rust Code */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Build Rust Code";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(SRCROOT)/Externals/x86_64/${CONFIGURATION}/libapp.a",
+				"$(SRCROOT)/Externals/arm64/${CONFIGURATION}/libapp.a",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "/Users/davidstuwe/.nvm/versions/node/v26.12.1/bin/node ../../../node_modules/.bin/tauri ios xcode-script -v --platform \"${PLATFORM_DISPLAY_NAME:?}\" --sdk-root \"${SDKROOT:?}\" --framework-search-paths \"${FRAMEWORK_SEARCH_PATHS:?}\" --header-search-paths \"${HEADER_SEARCH_PATHS:?}\" --gcc-preprocessor-definitions \"${GCC_PREPROCESSOR_DEFINITIONS:-}\" --configuration \"${CONFIGURATION:?}\" ${ARCHS:?}\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		B31F40B286BAD34C4ED01E8E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D9F54C7D6746C022FFAAF759 /* main.mm in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		2AEF25D5FE1EBC6540CBF11B /* release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = release;
+		};
+		2F7C1AB6EBE1751B40DEE41E /* release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ARCHS = (
+					arm64,
+				);
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "euterpe-desktop_iOS/euterpe-desktop_iOS.entitlements";
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_BITCODE = NO;
+				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\".\"",
+				);
+				INFOPLIST_FILE = "euterpe-desktop_iOS/Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				"LIBRARY_SEARCH_PATHS[arch=arm64]" = "$(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = "$(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.epycsolutions.euterpe;
+				PRODUCT_NAME = EUTERPE;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALID_ARCHS = arm64;
+			};
+			name = release;
+		};
+		73641637D866B65790061771 /* debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = debug;
+		};
+		8DAD47F03212DCB3FAFCF62D /* debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ARCHS = (
+					arm64,
+				);
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "euterpe-desktop_iOS/euterpe-desktop_iOS.entitlements";
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_BITCODE = NO;
+				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\".\"",
+				);
+				INFOPLIST_FILE = "euterpe-desktop_iOS/Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				"LIBRARY_SEARCH_PATHS[arch=arm64]" = "$(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = "$(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.epycsolutions.euterpe;
+				PRODUCT_NAME = EUTERPE;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALID_ARCHS = arm64;
+			};
+			name = debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		63C528C8151666E1692931A6 /* Build configuration list for PBXProject "euterpe-desktop" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				73641637D866B65790061771 /* debug */,
+				2AEF25D5FE1EBC6540CBF11B /* release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = debug;
+		};
+		8A72B1449AA4E4C90C3CE3EA /* Build configuration list for PBXNativeTarget "euterpe-desktop_iOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8DAD47F03212DCB3FAFCF62D /* debug */,
+				2F7C1AB6EBE1751B40DEE41E /* release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 2F15B62E2CD5A0F6AD0D3B6D /* Project object */;
+}

@@ -35,6 +35,54 @@ dates, features or fixes.
 ### Changed
 
 - _none_
+## [0.1.0-alpha] - 2026-12-18
+
+### Added
+
+- EUTERPE desktop application: Tauri v2 shell with a React 18 + TypeScript
+  (strict) + Vite 5 + Tailwind CSS v4 frontend.
+- `packages/euterpe-core`: platform-independent audio engine and host with macOS,
+  Windows and null platform backends.
+- `packages/euterpe-agent`: headless control-plane and LAN-discovery agent.
+- `packages/euterpe-server`: self-hostable account, cloud-sync and billing backend
+  (axum + SQLite).
+- Audio input selection that never switches the system default input
+  automatically.
+- Live RMS and peak level metering computed from real audio samples.
+- Local mixer with grouped, stably ordered sources (System, Applications,
+  Virtual devices, External devices).
+- Optional virtual audio device support that is never installed by default.
+- Central design-token system (`--euterpe-*` variables) and the reusable EUTERPE
+  component library under `application/src/components/euterpe/`.
+- Bilingual interface (German / English).
+- Signed desktop auto-updater: the application checks the release feed on
+  startup and installs a newer version after an explicit user confirmation.
+- GitHub Actions release pipeline that builds the application for every
+  supported desktop platform (macOS Apple Silicon and Intel, Linux, Windows),
+  signs the updater artifacts and, for a `v*` tag, publishes a GitHub Release
+  with the change notes and the updater manifest.
+- Adoption of the EpycSolutions Group Development Standard foundation:
+  `README.md`, `CONTRIBUTING.md`, `CONTRIBUTORS.md`, `CODE_OF_CONDUCT.md`,
+  `SECURITY.md`, `SUPPORT.md`, `CHANGELOG.md`, `LICENSE.md`, `AGENTS.md`.
+- Standards documentation under `docs/` (architecture, development, operations,
+  security, standards).
+- Agent Governance Standard rule set under `agents/` (governance, permissions,
+  security, privacy, data handling, autonomy, human oversight, approvals,
+  development, Git, testing, documentation, communication, tool usage, error
+  handling, auditability, task lifecycle, role definitions, incident response,
+  exceptions) with templates and role definitions.
+- GitHub Issue Forms, pull request template and label system.
+- GitHub Actions CI (repository foundation checks + Rust/Node build, typecheck
+  and test) and pull request validation workflows.
+- Editor and Git configuration: `.editorconfig`, `.gitattributes`, `.gitignore`.
+- Repository license: EpycSolutions Group Public Source License (`LICENSE.md`).
+
+### Changed
+
+- Repository layout reorganised: the reusable Rust crates moved to
+  `packages/` and the single application moved to `application/`.
+- The Cargo build output is written to `.build/target` (via `.cargo/config.toml`)
+  instead of a `target/` directory next to the sources.
 
 ### Deprecated
 

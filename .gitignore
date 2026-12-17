@@ -99,6 +99,8 @@ secrets/
 !.gitkeep
 # Local secret stores
 *.kdbx
+# Tauri updater signing keys (never commit the private key)
+.tauri/
 
 # =============================================================================
 # 4. Build, distribution, cache and temporary files
@@ -109,6 +111,8 @@ out/
 bin/
 obj/
 target/
+# Cargo build output is redirected here by .cargo/config.toml.
+.build/
 *.tsbuildinfo
 .cache/
 .temp/
@@ -171,56 +175,26 @@ lerna-debug.log*
 Cargo.lock.bak
 # Tauri
 src-tauri/target/
-src-tauri/gen/
+# Only the generated capability schemas are ignored. The Android and iOS
+# projects under gen/ are project sources that are kept under version control.
+src-tauri/gen/schemas/
 # WebView local storage / generated bundles
 dist-ssr/
 
 # =============================================================================
-# 7. Python
+# 7. Gradle (Tauri Android mobile target)
 # =============================================================================
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
-.venv/
-venv/
-env/
-ENV/
-pip-log.txt
-pip-delete-this-directory.txt
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-.tox/
-.coverage
-.coverage.*
-htmlcov/
-*.egg-info/
-.eggs/
-build/
-dist/
-wheelhouse/
-site/
-
-# =============================================================================
-# 8. Java / Gradle / Maven
-# =============================================================================
+# Only the generated Android project uses Gradle. Python and Maven are not part
+# of the EUTERPE stack and were removed from the standard template.
 .gradle/
-build/
 !gradle/wrapper/gradle-wrapper.jar
-!**/src/**/build/
-.mvn/timing.properties
-.mvn/wrapper/maven-wrapper.jar
 *.class
 *.jar
-*.war
-*.ear
 hs_err_pid*
 replay_pid*
 
 # =============================================================================
-# 9. Databases and local data
+# 8. Databases and local data
 # =============================================================================
 *.sqlite
 *.sqlite3
@@ -232,9 +206,16 @@ replay_pid*
 *.bak.sql
 
 # =============================================================================
-# 10. OS/Editor generated files kept out but allowed explicitly
+# 9. OS/Editor generated files kept out but allowed explicitly
 # =============================================================================
 # Keep example configuration files versionable
 !.env.example
 !*.example
 !.gitkeep
+
+# =============================================================================
+# 10. Raw research captures
+# =============================================================================
+# Bulky, machine-specific dumps kept locally only. The derived research notes
+# under research/ are versioned; the raw captures are not.
+research/_raw/

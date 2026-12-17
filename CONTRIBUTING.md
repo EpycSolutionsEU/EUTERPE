@@ -113,6 +113,12 @@ Use the provided issue forms:
 Security vulnerabilities must **not** be reported as public issues. See
 [SECURITY.md](SECURITY.md).
 
+For general questions about contributing and project communication, use the
+official [EpycSolutions Group Discord](https://discord.gg/fRQTnHYrek). For
+individual technical problems, use the support channel instead of an issue:
+[support@epycsolutions-group.eu](mailto:support@epycsolutions-group.eu) (see
+[SUPPORT.md](SUPPORT.md)).
+
 ## 7. Feature development
 
 1. Create an issue describing the work.
@@ -176,5 +182,11 @@ Security vulnerabilities must **not** be reported as public issues. See
 
 ## 14. Getting help
 
-Use GitHub Discussions for questions, or contact the maintainers listed in
-[CONTRIBUTORS.md](CONTRIBUTORS.md).
+- For general questions about contributing and project communication, use the
+  official [EpycSolutions Group Discord](https://discord.gg/fRQTnHYrek).
+- For individual technical problems and requests, contact the support channel:
+  [support@epycsolutions-group.eu](mailto:support@epycsolutions-group.eu) (see
+  [SUPPORT.md](SUPPORT.md)).
+- The maintainers are listed in [CONTRIBUTORS.md](CONTRIBUTORS.md).
+- Security vulnerabilities must never be reported publicly. See
+  [SECURITY.md](SECURITY.md).

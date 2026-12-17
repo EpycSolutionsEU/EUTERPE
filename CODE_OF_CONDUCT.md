@@ -57,13 +57,15 @@ appropriate.
 ## Reporting
 
 Instances of abusive, harassing or otherwise unacceptable behavior may be
-reported privately to the project maintainers.
+reported privately using the contact channel below.
+
+- **Conduct contact:** [contact@epycsolutions-group.eu](mailto:contact@epycsolutions-group.eu)
 
 > [!IMPORTANT]
-> A real, monitored contact address must be provided before publication.
-> Replace the placeholder below. Do not publish a placeholder as if it were real.
-
-- **Conduct contact:** `<CODE_OF_CONDUCT_CONTACT_PLACEHOLDER>`
+> Conduct reports MUST **not** be posted publicly - neither in issues, pull
+> requests or discussions, nor on Discord. Use the private contact address
+> above. This is the central EpycSolutions Group contact and MUST NOT be
+> replaced with an invented project address.
 
 All complaints will be reviewed and investigated promptly and fairly. All
 maintainers are obligated to respect the privacy and security of the reporter of

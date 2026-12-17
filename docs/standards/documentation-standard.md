@@ -61,7 +61,9 @@ order**. Sections that are not applicable MAY be omitted with a stated reason.
 16. Contributors
 17. Security
 18. License
-19. Support and contact
+19. Support
+20. Contact
+21. Community
 
 ### 4.1 Formatting requirements
 
@@ -95,6 +97,16 @@ order**. Sections that are not applicable MAY be omitted with a stated reason.
 
 - README content MUST be updated when behavior changes.
 - A README that contradicts the implementation is a defect.
+
+### 4.6 Support, contact and community
+
+- The Support, Contact and Community sections MUST contain the central
+  EpycSolutions Group standard values (see [SUPPORT.md](../../SUPPORT.md)).
+- These values MUST NOT be replaced with invented, project-specific addresses
+  during initialization.
+- Project-specific support or contact options MAY be added only when they are
+  explicitly provided by the project owner, and only in addition to the group
+  values.
 
 ## 5. Architecture Decision Records
 

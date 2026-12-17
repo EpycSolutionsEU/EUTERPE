@@ -1,0 +1,84 @@
+[package]
+name = "euterpe-core"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+authors.workspace = true
+description.workspace = true
+
+[features]
+# Exposes the C ABI used by the iOS and Android companion apps.
+ffi = []
+# Adds the JNI entry points the Android companion calls into. Implies `ffi`.
+android-jni = ["ffi", "dep:jni"]
+
+[lib]
+# `rlib` for the Rust workspace, `staticlib`/`cdylib` so the mobile companions
+# can link the same core (with `--features ffi`).
+crate-type = ["rlib", "staticlib", "cdylib"]
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+parking_lot = { workspace = true }
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "net", "sync", "time", "macros", "io-util", "process"] }
+uuid = { version = "1.29.3", features = ["v4", "serde"] }
+mdns-sd = "0.23.0"
+cpal = "0.18.2"
+anyhow = "1.0.105"
+# HTTP client for the self-hostable account/cloud backend. TLS is rustls so the
+# core has no OpenSSL/system TLS build dependency on any platform.
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+# Only pulled in by the `android-jni` feature. Kept as a normal optional
+# dependency (not target gated) so the bridge still type checks on desktop CI.
+jni = { version = "0.21", optional = true }
+
+[target.'cfg(target_os="macos")'.dependencies]
+core-foundation = "0.10.1"
+core-foundation-sys = "0.8.7"
+libc = "0.2.191"
+# Core Audio Process Taps (macOS 14.2+) are described with the Objective-C
+# `CATapDescription` class, so the objc2 runtime and the Foundation value types
+# (NSArray/NSNumber) are required to build a tap description.
+objc2 = "0.6.5"
+objc2-foundation = "0.3.2"
+objc2-core-audio = { version = "0.3.2", default-features = false, features = ["std", "AudioHardware", "objc2", "objc2-foundation"] }
+# Localised application names and app icons for the process list come from
+# AppKit (`NSRunningApplication`), not from the CoreAudio HAL. The menu bar
+# mixer (`platform::macos::menubar`) additionally builds real AppKit controls,
+# so the status bar, popover, slider, button and progress indicator classes are
+# enabled here as well. `NSResponder` and `objc2-core-foundation` are hard
+# requirements: the former gates every control and view initialiser, the latter
+# gates the status item length constants and `NSStatusBar::statusItemWithLength`.
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "libc",
+    "objc2-core-foundation",
+    "NSRunningApplication",
+    "NSResponder",
+    "NSView",
+    "NSViewController",
+    "NSPopover",
+    "NSStatusBar",
+    "NSStatusItem",
+    "NSStatusBarButton",
+    "NSControl",
+    "NSCell",
+    "NSButton",
+    "NSButtonCell",
+    "NSSlider",
+    "NSSliderCell",
+    "NSTextField",
+    "NSImageView",
+    "NSProgressIndicator",
+    "NSImage",
+    "NSImageRep",
+    "NSBitmapImageRep",
+] }
+# App icons are handed to the webview as `data:image/png;base64,...` URIs.
+base64 = "0.22.1"
+
+[target.'cfg(target_os="windows")'.dependencies]
+windows = { version = "0.101.0", features = ["Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_Foundation", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_Devices_FunctionDiscovery"] }

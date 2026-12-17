@@ -50,15 +50,17 @@ Trae (or the responsible developer) MUST perform the following steps in order:
 12. Create `CONTRIBUTING.md`.
 13. Create `CODE_OF_CONDUCT.md`.
 14. Create `SECURITY.md`.
-15. Initialize `CHANGELOG.md`.
-16. Create the GitHub Issue Forms.
-17. Create the pull request template.
-18. Create the CI workflows.
-19. Provide the engineering and project documentation.
-20. Provide the agent governance structure: create `AGENTS.md` and the `agents/`
+15. Create `SUPPORT.md` with the central EpycSolutions Group support, contact
+    and community channels.
+16. Initialize `CHANGELOG.md`.
+17. Create the GitHub Issue Forms.
+18. Create the pull request template.
+19. Create the CI workflows.
+20. Provide the engineering and project documentation.
+21. Provide the agent governance structure: create `AGENTS.md` and the `agents/`
     directory (rules, templates and roles) so that agent rules are available
     automatically (see the [Agent Governance Standard](../../AGENTS.md)).
-21. Verify all created files for consistency.
+22. Verify all created files for consistency.
 
 ## 5. Preservation rules
 
@@ -67,6 +69,13 @@ Trae (or the responsible developer) MUST perform the following steps in order:
   changed without an explicit instruction.
 - Existing files MUST be extended rather than overwritten where content exists.
 - Placeholders that require real data MUST remain clearly marked as placeholders.
+- The central EpycSolutions Group contact values
+  (`support@epycsolutions-group.eu`, `contact@epycsolutions-group.eu` and the
+  official Discord invite) MUST be kept unchanged. They MUST NOT be replaced
+  with invented, project-specific addresses.
+- Project-specific support or contact options MAY be added only when they are
+  explicitly provided by the project owner, and only in addition to the group
+  values.
 
 ## 6. Behavior with an empty repository
 

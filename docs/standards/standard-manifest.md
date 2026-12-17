@@ -21,6 +21,7 @@ prerequisites that require real project data.
 | `CONTRIBUTORS.md` | Transparent contributor list (initialized empty). |
 | `CODE_OF_CONDUCT.md` | Community code of conduct. |
 | `SECURITY.md` | Security policy and vulnerability reporting process. |
+| `SUPPORT.md` | Central support, contact and community channels. |
 | `CHANGELOG.md` | Changelog following Keep a Changelog. |
 | `LICENSE.md` | Repository license (EpycSolutions Group Public Source License). |
 | `AGENTS.md` | Entry point for AI agents (EpycSolutions Group Agent Governance Standard). |
@@ -130,10 +131,13 @@ They MUST NOT be published as if they were real:
 | --- | --- | --- |
 | `OWNER/REPO` | `.github/ISSUE_TEMPLATE/config.yml` | Real repository owner and name. |
 | `OWNER/REPO` | `README.md` (CI badge comment) | Real repository owner and name. |
-| `<CODE_OF_CONDUCT_CONTACT_PLACEHOLDER>` | `CODE_OF_CONDUCT.md` | A monitored conduct contact. |
-| `<SECURITY_CONTACT_PLACEHOLDER>` | `SECURITY.md` | A monitored security contact. |
 | Supported versions table | `SECURITY.md` | Real supported versions. |
-| Support and contact section | `README.md` | Real support channel. |
+
+The EpycSolutions Group contact values (`support@epycsolutions-group.eu`,
+`contact@epycsolutions-group.eu` and the official Discord invite) in `README.md`,
+`SUPPORT.md`, `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` and the
+issue templates are central standard values. They are **not** placeholders and
+MUST NOT be replaced with invented project addresses.
 
 ## 4. Self-verification
 
@@ -145,7 +149,7 @@ They MUST NOT be published as if they were real:
 | Is the Git workflow free of contradictions? | Yes - `dev` is default; `release` is protected; force pushes prohibited. |
 | Are the Issue Forms syntactically valid? | Yes - valid GitHub Issue Forms YAML; validated by CI. |
 | Are GitHub Actions executable? | Yes - base checks use only tools available on hosted runners. |
-| Are the README requirements complete? | Yes - 19 required sections defined in the Documentation Standard. |
+| Are the README requirements complete? | Yes - 21 required sections defined in the Documentation Standard. |
 | Is `CONTRIBUTORS.md` present? | Yes - initialized with an empty, usable template. |
 | Is the Code of Conduct complete? | Yes - Contributor Covenant based, with an enforcement process. |
 | Is `.gitignore` sensible and safe? | Yes - secrets and local data ignored; required files not ignored. |
@@ -159,6 +163,7 @@ They MUST NOT be published as if they were real:
 | Is the Agent Governance Standard consistent with this standard? | Yes - it extends it and defers to it; the stricter rule applies on overlap. |
 | Does every agent rule have exactly one home document? | Yes - `AGENTS.md` routes, the files under `agents/` hold the rules. |
 | Are agent rules system independent? | Yes - defined in `agents/GOVERNANCE.md`; no tool is trusted by default. |
+| Are the group contact details consistent? | Yes - the same EpycSolutions Group support, contact and Discord values are used in `README.md`, `SUPPORT.md`, `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` and the issue templates. |
 
 ## 5. Conditions that require manual action
 

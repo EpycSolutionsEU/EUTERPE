@@ -1,38 +1,32 @@
-# EpycSolutions Group Development Standard
+# EUTERPE
 
-<!--
-  CI status badge - enable after the repository is published on GitHub.
-  Replace OWNER/REPO with the real owner and repository name.
+![CI](https://github.com/EpycSolutionsEU/EUTERPE/actions/workflows/ci.yml/badge.svg?branch=dev)
 
-  ![CI](https://github.com/OWNER/REPO/actions/workflows/ci.yml/badge.svg?branch=dev)
--->
-
-A binding, technology-independent engineering and repository foundation standard
-for all current and future EpycSolutions Group software projects.
+EUTERPE is the cross-platform audio management, mixing, remote control and
+bidirectional streaming platform by EpycSolutions Group.
 
 ---
 
 ## 1. Project Name
 
-**EpycSolutions Group Development Standard**
-
-This repository is the canonical reference and the reusable **GitHub Repository
-Template** for the standard.
+**EUTERPE**
 
 ## 2. Short description
 
-The EpycSolutions Group Development Standard defines the binding rules, structures and
-templates that every EpycSolutions Group project must follow: engineering principles,
-architecture, security, privacy, frontend quality, internationalization,
-databases, APIs, tests, Git workflow, documentation, CI/CD, release lifecycle,
-governance and compliance.
+EUTERPE is a cross-platform audio platform: it manages local audio sources,
+mixes them, exposes live level metering, and sends and receives audio
+bidirectionally between devices on the same local network. It runs as a desktop
+application (Tauri v2) and targets mobile platforms (Android and iOS) from the
+same core.
 
 ## 3. Project objective
 
-Provide one complete, verifiable and long-term maintainable foundation that can
-be applied to small applications as well as large platforms, APIs, desktop
-applications, mobile applications, backend systems, libraries and infrastructure
-projects - for human developers and AI-assisted tooling such as Trae alike.
+Provide a native, dependency-light and privacy-respecting audio management and
+streaming platform. The core engine is an independent, clean-room implementation
+in Rust that does not reuse any third-party application code, assets or wire
+protocol. The objective is a self-hostable platform: audio stays on the local
+network, and the optional account, cloud-sync and billing backend
+(`euterpe-server`) is operated by the user, not by a mandatory external vendor.
 
 ## 4. Development Name
 
@@ -40,109 +34,176 @@ projects - for human developers and AI-assisted tooling such as Trae alike.
 
 ## 5. Project status
 
-Active. The standard is maintained and versioned. Individual adopting projects
-carry their own status, which is documented in their repository.
+**Alpha (pre-release).** Current version: `0.1.0`. EUTERPE has not been
+published as a release yet. The desktop application builds and runs on macOS and
+the mobile targets are scaffolded; individual features are under active
+development. See [`CHANGELOG.md`](CHANGELOG.md) for the development state.
 
 ## 6. Features
 
-- A central Engineering Constitution that defines the binding principles.
-- An Agent Governance Standard that defines how AI agents act responsibly on
-  EpycSolutions Group projects.
-- Standards for architecture, security, privacy, frontend, i18n, database, API,
-  testing, DevOps, documentation, dependencies, AI/automation and release.
-- A uniform Git workflow with `dev` and `release` branches.
-- Ready-to-use GitHub Issue Forms, a pull request template and a label system.
-- A technology-agnostic CI baseline built on GitHub Actions.
-- A documented initialization flow for bootstrapping new repositories.
-- Repository templates: README, CONTRIBUTING, CONTRIBUTORS, CODE_OF_CONDUCT,
-  SECURITY, CHANGELOG, `.editorconfig`, `.gitattributes`, `.gitignore`.
+- **Audio input selection** - choose the capture device used by EUTERPE without
+  ever switching the system default input automatically.
+- **Live level metering** - real-time RMS and peak levels computed from actual
+  audio samples, with fast-attack / slow-release smoothing.
+- **Local mixer** - grouped view of audio sources (System, Applications,
+  Virtual devices, External devices) with stable ordering.
+- **Optional virtual audio device** - a virtual device that is never installed
+  by default and is only offered when it is genuinely available.
+- **LAN discovery and pairing** - devices on the local network are discovered
+  and paired over an independently designed protocol.
+- **Bidirectional streaming** - send and receive audio between devices.
+- **Self-hostable backend** - account, cloud-sync and billing service
+  (`euterpe-server`) with no mandatory external provider.
+- **Bilingual interface** - German and English.
+- **Signed automatic updates** - releases are published for all desktop
+  platforms and installed applications receive signed updates through the Tauri
+  updater (see [Releases](docs/operations/euterpe-releases.md)).
+- **Cross-platform targets** - desktop (Tauri v2) plus Android and iOS.
 
 ## 7. Tech stack
 
-The standard itself is written in Markdown, YAML and basic shell scripting and
-requires no application runtime. The standard is deliberately
-**technology-independent** and does not prescribe any programming language,
-framework or database.
+| Layer | Technology |
+| --- | --- |
+| Desktop shell | Tauri v2 |
+| Core engine | Rust (Cargo workspace) |
+| Frontend | React 18 + TypeScript (strict) |
+| Build tool | Vite 5 |
+| Styling | Tailwind CSS v4 |
+| Icons | Lucide |
+| Backend | Rust (axum) with SQLite (`rusqlite`) |
+| CI | GitHub Actions |
+
+The Cargo workspace contains:
+
+- `packages/euterpe-core` - platform-independent audio engine and host, with the
+  macOS, Windows and null platform backends.
+- `packages/euterpe-agent` - headless control-plane and LAN-discovery agent.
+- `packages/euterpe-server` - self-hostable account, cloud-sync and billing
+  backend.
+- `application/src-tauri` - the thin Tauri v2 desktop shell.
 
 ## 8. Prerequisites
 
-- Git.
-- A GitHub account and repository for adopting projects.
-- No local runtime is required to read or adopt the standard.
+- **Rust** (stable toolchain) and Cargo.
+- **Node.js 20+** and npm.
+- The **Tauri v2 system dependencies** for the platform you build on
+  (see the [Tauri prerequisites](https://tauri.app/start/prerequisites/)).
+- **macOS:** Xcode Command Line Tools. The macOS audio backend uses Core Audio
+  process taps, which require macOS 14.2 or later for per-application capture.
+- **Mobile:** the Android SDK/NDK or Xcode, initialized with
+  `npm run android:init` / `npm run ios:init`.
 
 ## 9. Installation
 
-Adopting the standard in a new project:
+```bash
+# 1. Clone the repository
+git clone https://github.com/EpycSolutionsEU/EUTERPE.git
+cd EUTERPE
 
-1. Create a new repository from this template, or copy the foundation files into
-   an existing repository.
-2. Follow the initialization flow in
-   [`docs/development/project-initialization.md`](docs/development/project-initialization.md).
-3. Replace all clearly marked placeholders (for example `OWNER/REPO`).
-4. Configure the required branch protection rules described in
-   [`docs/operations/branch-protection.md`](docs/operations/branch-protection.md).
+# 2. Install frontend dependencies
+cd application
+npm install
+
+# 3. Build the Rust workspace
+cd ..
+cargo build
+```
 
 ## 10. Configuration
 
-Configuration is project specific. Repository-wide defaults are defined by:
+Repository-wide defaults are defined by:
 
 - [`.editorconfig`](.editorconfig) - formatting and encoding rules.
 - [`.gitattributes`](.gitattributes) - line endings, binary handling, merge rules.
 - [`.gitignore`](.gitignore) - ignored files and directories.
-- [`.github/labels.yml`](.github/labels.yml) - label definitions.
+- [`.github/labels.yml`](.github/labels.yml) - issue and pull request labels.
+
+Application behavior is configured through the EUTERPE settings interface. The
+desktop shell configuration lives in
+[`application/src-tauri/tauri.conf.json`](application/src-tauri/tauri.conf.json).
 
 ## 11. Development environment
 
-Any text editor or IDE can be used. Recommended editor settings are enforced by
-`.editorconfig`. The CI baseline runs on GitHub Actions and requires no local
-setup beyond Git.
+- Any editor or IDE can be used. Formatting is enforced by `.editorconfig`.
+- Run commands from `application` for the frontend and from the repository root
+  for the Rust workspace.
+- Code comments are written in English.
+
+Common commands:
+
+| Command | Location | Purpose |
+| --- | --- | --- |
+| `npm run dev` | `application` | Start the Vite dev server (frontend only). |
+| `npm run typecheck` | `application` | Type-check the frontend. |
+| `npm run build` | `application` | Type-check and build the frontend. |
+| `npm run desktop:dev` | `application` | Run the full desktop app (Tauri dev). |
+| `npm run desktop:build` | `application` | Build the desktop app (Tauri release). |
+| `cargo check --workspace --all-targets` | repository root | Check the Rust workspace. |
+| `cargo test --workspace` | repository root | Run the Rust tests. |
 
 ## 12. Usage and start
 
-There is no application to start. To use the standard:
+```bash
+# Run the full desktop application
+cd application
+npm run desktop:dev
 
-- Read the [Engineering Constitution](docs/standards/engineering-constitution.md)
-  first; it has the highest priority within this standard.
-- Apply the relevant standards from [`docs/standards/`](docs/standards).
-- Use the templates in [`.github/`](.github) for issues and pull requests.
+# Run only the frontend against the Tauri dev URL
+npm run dev
+
+# Run the self-hostable backend
+cargo run -p euterpe-server
+```
 
 ## 13. Project structure
 
 ```text
 .
-├── .github/
-│   ├── ISSUE_TEMPLATE/        # Issue Forms and their configuration
-│   ├── workflows/             # GitHub Actions workflows
-│   ├── labels.yml             # Label definitions
-│   └── PULL_REQUEST_TEMPLATE.md
-├── docs/
+├── application/               # The single EUTERPE application
+│   ├── src/                   # React 18 + TypeScript frontend
+│   └── src-tauri/             # Rust desktop shell (Tauri v2) and configuration
+├── packages/                  # Reusable Rust packages (Cargo workspace members)
+│   ├── euterpe-core/          # Platform-independent audio engine and host
+│   ├── euterpe-agent/         # Headless control-plane / discovery agent
+│   └── euterpe-server/        # Self-hostable account / sync / billing backend
+├── docs/                      # Binding EpycSolutions documentation set
 │   ├── architecture/          # Architecture documentation and ADRs
 │   ├── development/           # Development, Git and dependency guidance
 │   ├── operations/            # CI/CD, DevOps and release documentation
 │   ├── security/              # Security, privacy and AI/automation standards
 │   └── standards/             # Binding engineering standards
-├── agents/                    # Agent Governance Standard (rules, templates, roles)
+├── agents/                    # Agent Governance Standard (rules, roles, templates)
+├── research/                  # Clean-room research notes (raw captures untracked)
+├── .github/                   # Issue forms, PR template, workflows, labels
+├── AGENTS.md                  # Entry point for AI agents
+├── Cargo.toml                 # Rust workspace definition
 ├── README.md
 ├── CONTRIBUTING.md
 ├── CONTRIBUTORS.md
 ├── CODE_OF_CONDUCT.md
 ├── SECURITY.md
+├── SUPPORT.md
 ├── CHANGELOG.md
 ├── LICENSE.md
-├── AGENTS.md                  # Entry point for AI agents
 ├── .editorconfig
 ├── .gitattributes
 └── .gitignore
 ```
+
+The Cargo build output is written to `.build/target` (configured in
+[`.cargo/config.toml`](.cargo/config.toml)); it is not part of the source tree.
 
 ## 14. Documentation
 
 - [Documentation index](docs/README.md)
 - [Engineering Constitution](docs/standards/engineering-constitution.md)
 - [Standard hierarchy](docs/standards/standard-hierarchy.md)
-- [Standard manifest and verification](docs/standards/standard-manifest.md)
 - [Project initialization](docs/development/project-initialization.md)
+- [Git workflow](docs/development/git-workflow.md)
+- [CI/CD](docs/operations/ci-cd.md)
+- [EUTERPE releases](docs/operations/euterpe-releases.md)
 - [Agent Governance Standard](AGENTS.md) and [agent rules](agents/README.md)
+- [EUTERPE research notes](research/OVERVIEW.md)
 
 ## 15. Contribution
 
@@ -160,15 +221,29 @@ through public issues or pull requests; use the private process described there.
 
 ## 18. License
 
-This repository is released under the EpycSolutions Group Public Source
-License, Version 1.0. The full terms are in [`LICENSE.md`](LICENSE.md).
+EUTERPE is released under the **EpycSolutions Group Public Source License,
+Version 1.0**. The full terms are in [`LICENSE.md`](LICENSE.md).
 
-When adopting this standard, respect the license of the adopting project and do
-not create or modify a `LICENSE` file without an explicit decision (see
-[`docs/development/dependency-and-open-source.md`](docs/development/dependency-and-open-source.md)).
+## 19. Support
 
-## 19. Support and contact
+Technical questions and problems are handled by the central EpycSolutions Group
+support:
 
-Support and contact details are not yet defined for this repository. Replace
-this section with the actual support channel and a reachable contact address
-before publication. Do not publish placeholder contacts as if they were real.
+- **Email:** [support@epycsolutions-group.eu](mailto:support@epycsolutions-group.eu)
+
+See [SUPPORT.md](SUPPORT.md) for what a support request should contain. Security
+vulnerabilities MUST NOT be reported through this channel; follow the private
+process in [SECURITY.md](SECURITY.md).
+
+## 20. Contact
+
+General business and other enquiries:
+
+- **Email:** [contact@epycsolutions-group.eu](mailto:contact@epycsolutions-group.eu)
+
+## 21. Community
+
+EpycSolutions Group uses Discord as the official community and communication
+platform:
+
+- **Discord:** [EpycSolutions Group Discord](https://discord.gg/fRQTnHYrek)
