@@ -46,6 +46,7 @@ highest authority within the standard.
 | [DevOps and Infrastructure](operations/devops-and-infrastructure.md) | Environments, deployment, observability |
 | [Release and Lifecycle](operations/release-and-lifecycle.md) | Stages, versioning, deprecation, EOL |
 | [EUTERPE Releases](operations/euterpe-releases.md) | Project release pipeline, signing and updater feed |
+| [EUTERPE Backend Deployment](operations/euterpe-backend-deployment.md) | Local Docker setup and server hosting of the central backend |
 
 ### Security (`docs/security/`)
 
