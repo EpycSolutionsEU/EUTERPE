@@ -1,6 +1,6 @@
 //! Account, cloud-sync and billing commands.
 //!
-//! These commands are the only place the frontend can reach the self-hostable
+//! These commands are the only place the frontend can reach the central EUTERPE
 //! backend. They never invent state: every value returned either comes from the
 //! backend or from the locally persisted configuration. When the deployment has
 //! no payment provider, the backend's `not_configured` reply is passed through
@@ -35,10 +35,8 @@ fn device_context(state: &AppState) -> DeviceContext {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CloudStatus {
-    /// Base URL of the configured backend (empty when unconfigured).
+    /// Base URL of the central backend (a build-time constant).
     pub server_url: String,
-    /// Whether a backend URL is configured.
-    pub configured: bool,
     /// Whether a session token is held.
     pub signed_in: bool,
     /// Whether this device takes part in cloud sync.
@@ -82,8 +80,7 @@ fn status(state: &AppState) -> CloudStatus {
     let config = state.host.config();
     let client = state.cloud.lock();
     CloudStatus {
-        server_url: config.cloud.server_url.clone(),
-        configured: client.is_configured(),
+        server_url: client.base_url().to_string(),
         signed_in: client.is_signed_in(),
         sync_enabled: config.cloud.sync_enabled,
         account: config.cloud.account.clone(),
@@ -139,27 +136,6 @@ fn store_user(state: &AppState, user: &CloudUser) -> Result<(), CloudError> {
 #[tauri::command]
 pub fn cloud_status(state: State<'_, AppState>) -> CloudStatus {
     status(&state)
-}
-
-/// Point the client at a backend URL. Switching backends signs out.
-#[tauri::command]
-pub fn cloud_set_server(state: State<'_, AppState>, url: String) -> Result<CloudStatus, CloudError> {
-    let trimmed = url.trim().to_string();
-    state
-        .host
-        .update_config(|config| {
-            config.cloud.server_url = trimmed.clone();
-            config.cloud.token = None;
-            config.cloud.token_expires_at = 0;
-            config.cloud.account = None;
-            config.cloud.synced.clear();
-            config.cloud.pending.clear();
-            config.cloud.conflicts.clear();
-            config.cloud.revision = 0;
-        })
-        .map_err(internal)?;
-    state.cloud.lock().set_base_url(trimmed);
-    Ok(status(&state))
 }
 
 /// Create an account and sign in.
@@ -366,9 +342,6 @@ pub fn cloud_set_sync_enabled(
 #[tauri::command]
 pub async fn cloud_sync_now(state: State<'_, AppState>) -> Result<CloudSyncSummary, CloudError> {
     let client = state.cloud.lock().clone();
-    if !client.is_configured() {
-        return Err(CloudError::NotConfigured);
-    }
     if !client.is_signed_in() {
         return Err(CloudError::NotSignedIn);
     }

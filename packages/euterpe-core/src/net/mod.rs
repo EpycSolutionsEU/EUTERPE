@@ -8,7 +8,7 @@ pub mod session;
 
 pub use cloud::{
     CloudClient, CloudConfig, CloudConflict, CloudError, CloudResult, CloudUser, DeviceContext,
-    PendingChange,
+    PendingChange, CENTRAL_BACKEND_URL,
 };
 pub use discovery::{DiscoveredPeer, Discovery, PeerRegistry};
 pub use pairing::{PairingState, PairingStore};

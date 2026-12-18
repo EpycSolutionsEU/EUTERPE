@@ -24,9 +24,11 @@ same core.
 Provide a native, dependency-light and privacy-respecting audio management and
 streaming platform. The core engine is an independent, clean-room implementation
 in Rust that does not reuse any third-party application code, assets or wire
-protocol. The objective is a self-hostable platform: audio stays on the local
-network, and the optional account, cloud-sync and billing backend
-(`euterpe-server`) is operated by the user, not by a mandatory external vendor.
+protocol. Audio processing stays local: mixing, metering, device handling and
+direct device-to-device streaming run on the client. Accounts, cloud sync,
+subscriptions and entitlements run through the central EUTERPE backend
+(`euterpe-server`), operated by EpycSolutions Group; releases and updates are
+published and distributed through GitHub.
 
 ## 4. Development Name
 
@@ -52,8 +54,10 @@ development. See [`CHANGELOG.md`](CHANGELOG.md) for the development state.
 - **LAN discovery and pairing** - devices on the local network are discovered
   and paired over an independently designed protocol.
 - **Bidirectional streaming** - send and receive audio between devices.
-- **Self-hostable backend** - account, cloud-sync and billing service
-  (`euterpe-server`) with no mandatory external provider.
+- **Accounts, cloud sync and billing** - a mandatory, centrally operated account
+  backend (`euterpe-server`) provides sign-in, cloud sync of settings and mixer
+  profiles, subscriptions and server-side entitlements. Local audio features do
+  not depend on it.
 - **Bilingual interface** - German and English.
 - **Signed automatic updates** - releases are published for all desktop
   platforms and installed applications receive signed updates through the Tauri
@@ -78,8 +82,7 @@ The Cargo workspace contains:
 - `packages/euterpe-core` - platform-independent audio engine and host, with the
   macOS, Windows and null platform backends.
 - `packages/euterpe-agent` - headless control-plane and LAN-discovery agent.
-- `packages/euterpe-server` - self-hostable account, cloud-sync and billing
-  backend.
+- `packages/euterpe-server` - central account, cloud-sync and billing backend.
 - `application/src-tauri` - the thin Tauri v2 desktop shell.
 
 ## 8. Prerequisites
@@ -122,6 +125,13 @@ Application behavior is configured through the EUTERPE settings interface. The
 desktop shell configuration lives in
 [`application/src-tauri/tauri.conf.json`](application/src-tauri/tauri.conf.json).
 
+Rust builds require the `EUTERPE_BACKEND_URL` environment variable: it is the
+compile-time base URL of the central EUTERPE backend (`env!` in
+`euterpe-core`). A build without it fails rather than degrading into a
+local-only mode. In CI and release builds the value comes from the repository
+variable `EUTERPE_BACKEND_URL`; set it locally before running `cargo`, for
+example `export EUTERPE_BACKEND_URL=https://audio-backend.example.com`.
+
 ## 11. Development environment
 
 - Any editor or IDE can be used. Formatting is enforced by `.editorconfig`.
@@ -151,7 +161,7 @@ npm run desktop:dev
 # Run only the frontend against the Tauri dev URL
 npm run dev
 
-# Run the self-hostable backend
+# Run the central backend
 cargo run -p euterpe-server
 ```
 
@@ -165,7 +175,7 @@ cargo run -p euterpe-server
 ├── packages/                  # Reusable Rust packages (Cargo workspace members)
 │   ├── euterpe-core/          # Platform-independent audio engine and host
 │   ├── euterpe-agent/         # Headless control-plane / discovery agent
-│   └── euterpe-server/        # Self-hostable account / sync / billing backend
+│   └── euterpe-server/        # Central account / sync / billing backend
 ├── docs/                      # Binding EpycSolutions documentation set
 │   ├── architecture/          # Architecture documentation and ADRs
 │   ├── development/           # Development, Git and dependency guidance

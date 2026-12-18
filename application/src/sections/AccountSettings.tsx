@@ -1,11 +1,14 @@
 /**
- * Account settings: the connection to the self-hostable backend, sign-in and
+ * Account settings: the connection to the central EUTERPE backend, sign-in and
  * registration, profile and security, cloud sync and the sessions/devices of
  * the signed-in account.
  *
- * Every value shown here comes from the backend or from the locally persisted
- * configuration. Nothing is invented: when no backend is configured the panel
- * says so, and the local audio features keep working without an account.
+ * Account, sync, subscription and entitlement data are mandatory backend
+ * features: they always run through the central backend, never through a local
+ * stand-in. Every value shown here comes from the backend or from the locally
+ * persisted configuration. Local audio features keep working without an
+ * account; backend-backed features report a connection or error status when the
+ * backend is unreachable.
  */
 
 import { Check, LogOut, RefreshCw } from "lucide-react";
@@ -81,59 +84,20 @@ function TicketNote({ ticket }: { ticket: EmailTicket }) {
   );
 }
 
-/** Backend URL plus the signed-in / configured state. */
-function ConnectionPanel({
-  status,
-  onChanged,
-}: {
-  status: CloudStatus;
-  onChanged: () => void;
-}) {
+/** The central backend endpoint plus the signed-in state. */
+function ConnectionPanel({ status }: { status: CloudStatus }) {
   const { t } = useI18n();
-  const [url, setUrl] = useState(status.serverUrl);
-  const action = useAction(onChanged);
-
-  useEffect(() => {
-    setUrl(status.serverUrl);
-  }, [status.serverUrl]);
-
-  const unchanged = url.trim() === status.serverUrl.trim() && status.configured;
-
   return (
     <ContentSurface title={t("account.connection")} description={t("account.connectionDesc")}>
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge tone={status.configured ? "good" : "neutral"}>
-            {status.configured ? t("account.configured") : t("account.notConfigured")}
-          </StatusBadge>
           <StatusBadge tone={status.signedIn ? "accent" : "neutral"}>
             {status.signedIn ? t("account.signedIn") : t("account.signedOut")}
           </StatusBadge>
         </div>
-        <div className="flex items-end gap-2">
-          <div className="flex-1">
-            <Field
-              id="cloud-server"
-              label={t("account.serverUrl")}
-              value={url}
-              onChange={setUrl}
-              placeholder={t("account.serverUrlPlaceholder")}
-              autoComplete="off"
-            />
-          </div>
-          <EuterpeButton
-            variant="primary"
-            disabled={unchanged}
-            onClick={() => void action.run(() => api.setCloudServer(url.trim()))}
-          >
-            <Check size={14} />
-            {t("account.saveServer")}
-          </EuterpeButton>
-        </div>
-        {!status.configured && (
-          <p className="max-w-prose text-[11px] text-content-muted">{t("account.localOnlyHint")}</p>
-        )}
-        {action.error && <ErrorNote message={action.error} />}
+        <InfoRow label={t("account.serverUrl")}>
+          <span className="break-all font-mono text-[11px]">{status.serverUrl}</span>
+        </InfoRow>
       </div>
     </ContentSurface>
   );
@@ -772,7 +736,7 @@ export default function AccountSettings() {
   return (
     <div className="space-y-4">
       {status.error && <ErrorNote message={status.error} />}
-      <ConnectionPanel status={data} onChanged={status.reload} />
+      <ConnectionPanel status={data} />
       {data.signedIn ? (
         <SignedIn
           status={data}
@@ -781,7 +745,7 @@ export default function AccountSettings() {
           onChanged={status.reload}
         />
       ) : (
-        data.configured && <AuthPanel onChanged={status.reload} onTicket={setTicket} />
+        <AuthPanel onChanged={status.reload} onTicket={setTicket} />
       )}
     </div>
   );

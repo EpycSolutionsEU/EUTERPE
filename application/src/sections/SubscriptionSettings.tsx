@@ -1,8 +1,8 @@
 /**
  * Subscription & billing settings.
  *
- * The panel shows exactly what the self-hosted backend reports: the payment
- * provider configured for this deployment (or the honest "none"), the plans it
+ * The panel shows exactly what the central backend reports: the payment
+ * provider configured for the deployment (or the honest "none"), the plans it
  * offers and — for a signed-in account — the active subscription, effective
  * entitlements and invoice history. Nothing is inferred: when no provider is
  * configured the checkout is unavailable and the panel says so.
@@ -347,15 +347,6 @@ export default function SubscriptionSettings() {
           </ContentSurface>
         )}
       </div>
-    );
-  }
-
-  if (!status.data.configured) {
-    return (
-      <ContentSurface title={t("billing.status")} description={t("billing.statusDesc")}>
-        <StatusBadge tone="neutral">{t("billing.checkoutUnavailable")}</StatusBadge>
-        <p className="mt-3 max-w-prose text-[11px] text-content-muted">{t("account.localOnlyHint")}</p>
-      </ContentSurface>
     );
   }
 

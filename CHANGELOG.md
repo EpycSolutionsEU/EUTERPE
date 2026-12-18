@@ -12,6 +12,28 @@ dates, features or fixes.
 
 ## [Unreleased]
 
+### Changed
+
+- The EUTERPE backend (`euterpe-server`) is now a mandatory part of the product
+  architecture for its intended features instead of an optional add-on. Account,
+  authentication, e-mail verification, login/logout, password reset, profiles,
+  sessions, devices, cloud sync of settings and mixer profiles, subscriptions
+  and server-side entitlements always run through the central backend. The
+  previously configurable backend endpoint and the "not configured" local-only
+  mode were removed: the backend base URL is now a compile-time constant
+  (`EUTERPE_BACKEND_URL`), so a build without it fails rather than silently
+  degrading. Local audio features (mixer, source discovery, volume, metering,
+  local devices and profiles) and direct device-to-device audio keep working
+  without the backend. Releases, update checks, version checks, release metadata
+  and download assets remain on GitHub and were not moved into the backend.
+
+### Added
+
+- In-app auto-updater: an installed release checks for updates on startup and,
+  when one is found, downloads, installs and relaunches into it unattended.
+  Development builds keep the explicit install action, so a published release
+  never overwrites a working build.
+
 ## [0.1.0-alpha.2] - 2026-12-18
 
 ### Fixed
@@ -50,7 +72,7 @@ dates, features or fixes.
 - `packages/euterpe-core`: platform-independent audio engine and host with macOS,
   Windows and null platform backends.
 - `packages/euterpe-agent`: headless control-plane and LAN-discovery agent.
-- `packages/euterpe-server`: self-hostable account, cloud-sync and billing backend
+- `packages/euterpe-server`: central account, cloud-sync and billing backend
   (axum + SQLite).
 - Audio input selection that never switches the system default input
   automatically.

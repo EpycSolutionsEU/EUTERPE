@@ -364,17 +364,10 @@ const de: Record<string, string> = {
   "settings.account": "Konto",
   "settings.accountDesc": "Anmeldung und Cloud-Synchronisierung.",
   "settings.accountStatus": "Status",
-  "settings.accountUnavailable": "Kein Konto-Backend konfiguriert",
-  "settings.accountUnavailableHint":
-    "Diese Version läuft vollständig lokal. Anmeldung und Cloud-Synchronisierung erfordern ein selbst betriebenes EUTERPE-Konto-Backend, das derzeit nicht eingerichtet ist.",
   "settings.subscription": "Abo & Abrechnung",
   "settings.subscriptionDesc": "Abo-Status und Zahlungsabwicklung.",
   "settings.plan": "Tarif",
-  "settings.planLocal": "Lokal / selbst betrieben",
   "settings.billing": "Abrechnung",
-  "settings.billingUnavailable": "Keine Abrechnung eingerichtet",
-  "settings.billingUnavailableHint":
-    "Diese Version ist nicht mit einem Zahlungsanbieter verbunden. Es werden keine Abo- oder Rechnungsdaten angezeigt, da keine existieren.",
   "settings.advanced": "Erweitert",
   "settings.advancedDesc": "Nur lesbare Diagnose- und Backend-Informationen.",
   "settings.backend": "Backend",
@@ -382,16 +375,10 @@ const de: Record<string, string> = {
   "settings.notes": "Backend-Hinweise",
   "settings.noNotes": "Keine Hinweise.",
 
-  "account.connection": "Cloud-Backend",
+  "account.connection": "EUTERPE-Konto-Backend",
   "account.connectionDesc":
-    "Verbinde EUTERPE mit deinem selbst betriebenen Backend. Alles andere funktioniert auch ohne.",
+    "Kontofunktionen wie Anmeldung, Cloud-Synchronisierung und Abrechnung laufen über das zentrale EUTERPE-Backend. Die lokale Audio-Steuerung bleibt davon unabhängig.",
   "account.serverUrl": "Backend-URL",
-  "account.serverUrlPlaceholder": "https://audio.example.com",
-  "account.saveServer": "Speichern",
-  "account.configured": "Backend konfiguriert",
-  "account.notConfigured": "Kein Backend konfiguriert",
-  "account.localOnlyHint":
-    "Anmeldung, Cloud-Synchronisierung und Abrechnung erfordern ein selbst betriebenes EUTERPE-Backend. Die lokale Audio-Steuerung bleibt unberührt.",
   "account.signedIn": "Angemeldet",
   "account.signedOut": "Nicht angemeldet",
   "account.signIn": "Anmelden",
@@ -822,17 +809,10 @@ const en: Record<string, string> = {
   "settings.account": "Account",
   "settings.accountDesc": "Sign-in and cloud synchronisation.",
   "settings.accountStatus": "Status",
-  "settings.accountUnavailable": "No account backend configured",
-  "settings.accountUnavailableHint":
-    "This build runs entirely locally. Sign-in and cloud sync require a self-hosted EUTERPE account backend, which is not configured.",
   "settings.subscription": "Subscription & billing",
   "settings.subscriptionDesc": "Subscription state and payment handling.",
   "settings.plan": "Plan",
-  "settings.planLocal": "Local / self-hosted",
   "settings.billing": "Billing",
-  "settings.billingUnavailable": "No billing configured",
-  "settings.billingUnavailableHint":
-    "This build is not connected to a payment provider. No subscription or invoice data is shown because none exists.",
   "settings.advanced": "Advanced",
   "settings.advancedDesc": "Read-only diagnostics and backend information.",
   "settings.backend": "Backend",
@@ -840,16 +820,10 @@ const en: Record<string, string> = {
   "settings.notes": "Backend notes",
   "settings.noNotes": "No notes.",
 
-  "account.connection": "Cloud backend",
+  "account.connection": "EUTERPE account backend",
   "account.connectionDesc":
-    "Point EUTERPE at your self-hosted backend. Everything else keeps working without it.",
+    "Account features such as sign-in, cloud sync and billing run through the central EUTERPE backend. Local audio control stays independent of it.",
   "account.serverUrl": "Backend URL",
-  "account.serverUrlPlaceholder": "https://audio.example.com",
-  "account.saveServer": "Save",
-  "account.configured": "Backend configured",
-  "account.notConfigured": "No backend configured",
-  "account.localOnlyHint":
-    "Sign-in, cloud sync and billing require a self-hosted EUTERPE backend. Local audio control is unaffected.",
   "account.signedIn": "Signed in",
   "account.signedOut": "Not signed in",
   "account.signIn": "Sign in",

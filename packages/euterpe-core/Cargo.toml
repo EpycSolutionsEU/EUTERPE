@@ -28,7 +28,7 @@ uuid = { version = "1.29.3", features = ["v4", "serde"] }
 mdns-sd = "0.23.0"
 cpal = "0.18.2"
 anyhow = "1.0.105"
-# HTTP client for the self-hostable account/cloud backend. TLS is rustls so the
+# HTTP client for the central account/cloud backend. TLS is rustls so the
 # core has no OpenSSL/system TLS build dependency on any platform.
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 # Only pulled in by the `android-jni` feature. Kept as a normal optional

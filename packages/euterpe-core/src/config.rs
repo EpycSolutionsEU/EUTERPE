@@ -96,8 +96,10 @@ pub struct Config {
     pub trusted_peers: Vec<TrustedPeer>,
     /// Saved mixer profiles.
     pub profiles: Vec<Profile>,
-    /// Account/cloud settings, kept separate from the local audio configuration
-    /// so the product stays fully usable without an account.
+    /// Account/cloud settings. Account, cloud-sync and billing features run
+    /// through the central backend; the local audio configuration below stays
+    /// usable without it, so local audio keeps working while the backend is
+    /// unreachable.
     #[serde(default)]
     pub cloud: CloudConfig,
 }

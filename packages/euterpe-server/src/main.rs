@@ -2,7 +2,7 @@
 //!
 //! Configuration is taken entirely from the environment (see
 //! [`euterpe_server::config::ServerConfig`]); nothing here requires a config
-//! file, so a self-hoster can run the binary with a single `EUTERPE_DB` path.
+//! file, so the operator can run the binary with a single `EUTERPE_DB` path.
 
 use std::sync::Arc;
 

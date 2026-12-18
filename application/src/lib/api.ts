@@ -131,7 +131,6 @@ export const api = {
 
   // Account and cloud session ----------------------------------------------
   cloudStatus: () => invoke<CloudStatus>("cloud_status"),
-  setCloudServer: (url: string) => invoke<CloudStatus>("cloud_set_server", { url }),
   cloudRegister: (email: string, password: string, displayName?: string | null) =>
     invoke<CloudAuthView>("cloud_register", {
       email,

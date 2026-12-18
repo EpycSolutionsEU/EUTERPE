@@ -140,7 +140,6 @@ pub fn run() {
             commands::get_streams,
             commands::get_diagnostics,
             cloud::cloud_status,
-            cloud::cloud_set_server,
             cloud::cloud_register,
             cloud::cloud_login,
             cloud::cloud_logout,

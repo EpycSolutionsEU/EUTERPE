@@ -60,6 +60,7 @@ highest authority within the standard.
 | --- | --- |
 | [Architecture Documentation](architecture/README.md) | Architecture overview and ADR process |
 | [ADR Template](architecture/adr/0000-template.md) | Template for decision records |
+| [ADR 0001](architecture/adr/0001-mandatory-central-backend.md) | The central backend is mandatory for its scoped features |
 
 ### Agent Governance (`agents/`)
 

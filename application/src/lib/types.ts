@@ -320,7 +320,6 @@ export interface CloudAccount {
 /** A snapshot of the local account/cloud state. */
 export interface CloudStatus {
   serverUrl: string;
-  configured: boolean;
   signedIn: boolean;
   syncEnabled: boolean;
   account: CloudAccount | null;

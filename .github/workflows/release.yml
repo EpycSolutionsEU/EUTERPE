@@ -40,6 +40,12 @@ jobs:
     runs-on: ${{ matrix.platform }}
     permissions:
       contents: write
+    # The Rust build resolves the central backend URL from this variable at
+    # compile time (`env!` in euterpe-core). This is the production value and
+    # must be set as a repository variable; a release build fails without it,
+    # which is intentional (the backend is a mandatory product component).
+    env:
+      EUTERPE_BACKEND_URL: ${{ vars.EUTERPE_BACKEND_URL }}
     strategy:
       fail-fast: false
       matrix:
@@ -97,6 +103,15 @@ jobs:
       - name: Install frontend dependencies
         working-directory: application
         run: npm ci
+
+      - name: Verify the central backend URL is configured
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${EUTERPE_BACKEND_URL:-}" ]; then
+            echo "::error::The repository variable EUTERPE_BACKEND_URL is not set. Release builds require the central backend URL."
+            exit 1
+          fi
 
       - name: Verify the tag matches the application version
         if: github.ref_type == 'tag'

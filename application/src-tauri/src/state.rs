@@ -69,8 +69,8 @@ pub struct AppState {
     pub hosting: Mutex<Hosting>,
     /// Current inbound peer session, if any.
     pub peer: Mutex<Option<PeerSession>>,
-    /// Client for the self-hostable account/cloud backend. The session token is
-    /// mirrored into the configuration so a restart keeps the user signed in.
+    /// Client for the central EUTERPE account/cloud backend. The session token
+    /// is mirrored into the configuration so a restart keeps the user signed in.
     pub cloud: Mutex<CloudClient>,
 }
 
@@ -104,7 +104,7 @@ impl AppState {
             other => other,
         };
 
-        let client = CloudClient::new(cloud.server_url, token)
+        let client = CloudClient::new(token)
             .map_err(|err| euterpe_core::EuterpeError::Other(format!("cloud client: {err}")))?;
 
         Ok(AppState {

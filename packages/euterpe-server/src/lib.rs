@@ -1,9 +1,10 @@
 //! EUTERPE account, cloud-sync and billing backend.
 //!
-//! This crate is a single self-hostable service. It has no dependency on
-//! Firebase, AWS or any other managed platform: the operator runs this binary,
-//! points `EUTERPE_DB` at a SQLite file, and (optionally) exports payment and
-//! mail credentials. Every commercial and mail feature reports an explicit
+//! This crate is the single, centrally operated service behind every EUTERPE
+//! account, cloud-sync and billing feature. It has no dependency on Firebase,
+//! AWS or any other managed platform: the operator runs this binary, points
+//! `EUTERPE_DB` at a SQLite file, and (optionally) exports payment and mail
+//! credentials. Every commercial and mail feature reports an explicit
 //! `not_configured` status until those credentials exist, so the service never
 //! fabricates a subscription, a payment or a delivered message.
 

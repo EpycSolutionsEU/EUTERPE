@@ -26,7 +26,7 @@ durchgängig zweisprachig (Deutsch/Englisch, `application/src/lib/i18n.tsx`).
 - **`application/src`** — React 18 + TypeScript (strict) + Tailwind v4. Enthält
   **keine** Business-Logik und **keine** Mock-Daten; jeder gerenderte Wert stammt
   aus einem Tauri-Command, der Live-Zustand liest.
-- **`packages/euterpe-server`** — selbst betreibbares Account-/Sync-/Billing-Backend
+- **`packages/euterpe-server`** — zentrales Account-/Sync-/Billing-Backend
   (axum + rusqlite/SQLite). Keine Firebase-/AWS-Abhängigkeit.
 
 ---
