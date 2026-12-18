@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::analytics::AnalyticsConfig;
 use crate::audio::mixer::ChannelId;
 use crate::error::{EuterpeError, Result};
 use crate::net::cloud::CloudConfig;
@@ -37,6 +38,64 @@ pub struct Profile {
     pub name: String,
     /// Per-channel settings.
     pub channels: Vec<ChannelSetting>,
+}
+
+/// Scope a virtual-device driver can be installed for.
+///
+/// The optional EUTERPE virtual audio device is a real driver. Where a platform
+/// offers both scopes the user chooses; where only one is possible (macOS loads
+/// HAL plug-ins exclusively from `/Library/Audio/Plug-Ins/HAL`, which needs
+/// administrator rights) the other scope is reported as unsupported instead of
+/// being faked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum InstallTarget {
+    /// System-wide, shared by every user on the machine. Requires administrator
+    /// rights, so installing asks for elevation.
+    #[default]
+    System,
+    /// Only for the current user, where the platform supports it. Never asks for
+    /// elevation.
+    User,
+}
+
+impl InstallTarget {
+    /// Stable wire string.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            InstallTarget::System => "system",
+            InstallTarget::User => "user",
+        }
+    }
+}
+
+/// Persisted state of the optional EUTERPE virtual audio device.
+///
+/// The download of the driver archive, its extracted bundle inside the
+/// application-support directory and the outcome of the last install attempt are
+/// all recorded here, so the interface can report exactly what happened instead
+/// of guessing whether a device exists.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct VirtualDeviceConfig {
+    /// Scope the driver is installed for.
+    #[serde(default)]
+    pub install_target: InstallTarget,
+    /// Release version of the driver archive stored in the app data directory.
+    #[serde(default)]
+    pub stored_version: Option<String>,
+    /// Absolute path the driver was installed to, when it is installed.
+    #[serde(default)]
+    pub installed_path: Option<String>,
+    /// Release version that was installed.
+    #[serde(default)]
+    pub installed_version: Option<String>,
+    /// Installation time (Unix milliseconds).
+    #[serde(default)]
+    pub installed_at_ms: Option<u64>,
+    /// Message of the last failed download or install attempt, kept so a failure
+    /// is reported honestly rather than looking like "not installed".
+    #[serde(default)]
+    pub last_error: Option<String>,
 }
 
 /// A remote device the user has paired with, from the client's point of view.
@@ -102,6 +161,16 @@ pub struct Config {
     /// unreachable.
     #[serde(default)]
     pub cloud: CloudConfig,
+    /// Opt-in, pseudonymous analytics settings and the outgoing event queue.
+    /// Kept separate from both the local audio and the cloud configuration, so
+    /// opting out never affects anything else.
+    #[serde(default)]
+    pub analytics: AnalyticsConfig,
+    /// Optional virtual audio device: download/install target and outcome. This
+    /// is a purely local feature (a real driver installed on this machine), so
+    /// it never depends on the central backend.
+    #[serde(default)]
+    pub virtual_device: VirtualDeviceConfig,
 }
 
 impl Default for Config {
@@ -124,6 +193,8 @@ impl Default for Config {
             trusted_peers: Vec::new(),
             profiles: Vec::new(),
             cloud: CloudConfig::default(),
+            analytics: AnalyticsConfig::default(),
+            virtual_device: VirtualDeviceConfig::default(),
         }
     }
 }

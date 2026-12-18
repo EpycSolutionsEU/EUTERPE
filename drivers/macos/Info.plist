@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- The executable name must match the binary inside Contents/MacOS. -->
+	<key>CFBundleExecutable</key>
+	<string>EUTERPEVirtualAudioDevice</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.euterpe.virtual.device</string>
+	<key>CFBundleName</key>
+	<string>EUTERPE Virtual Audio Device</string>
+	<key>CFBundleDisplayName</key>
+	<string>EUTERPE Virtual Audio Device</string>
+	<key>CFBundleVersion</key>
+	<string>1.0.0</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0.0</string>
+	<key>CFBundlePackageType</key>
+	<string>BNDL</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleSignature</key>
+	<string>????</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>10.15</string>
+	<!-- AudioServerPlugIn is the CoreAudio HAL plug-in bundle type. -->
+	<key>AudioServerPlugInDriverInterface</key>
+	<string>AudioServerPlugInDriverInterface</string>
+	<!-- CFPlugIn: map the AudioServerPlugIn type UUID onto our factory UUID. -->
+	<key>CFPlugInFactories</key>
+	<dict>
+		<key>6F3E4B2A-1C2D-4E5F-8A9B-0C1D2E3F4A5B</key>
+		<string>EUTERPEVirtualAudioDeviceFactory</string>
+	</dict>
+	<key>CFPlugInTypes</key>
+	<dict>
+		<key>443ABAB8-E7B3-491A-B985-BEB9187030DB</key>
+		<array>
+			<string>6F3E4B2A-1C2D-4E5F-8A9B-0C1D2E3F4A5B</string>
+		</array>
+	</dict>
+</dict>
+</plist>

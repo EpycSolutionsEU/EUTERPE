@@ -13,7 +13,10 @@ use euterpe_core::diagnostics::DiagnosticsReport;
 use euterpe_core::host::{channel_from_wire, APP_VERSION};
 use euterpe_core::net::protocol::DEFAULT_CONTROL_PORT;
 use euterpe_core::net::{ChannelCommand, ControlClient, DiscoveredPeer, PeerIdentity};
-use euterpe_core::{AudioSnapshot, Capabilities, ChannelId, Config, Direction, MixerChannel, VirtualDeviceStatus};
+use euterpe_core::{
+    AudioSnapshot, Capabilities, ChannelId, Config, Direction, InstallTarget, MixerChannel,
+    VirtualDeviceStatus,
+};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
@@ -72,6 +75,93 @@ pub fn get_capabilities(state: State<'_, AppState>) -> Capabilities {
 #[tauri::command(async)]
 pub fn get_virtual_device(state: State<'_, AppState>) -> VirtualDeviceStatus {
     state.host.virtual_device()
+}
+
+/// Download the virtual-device driver package from the EUTERPE release.
+///
+/// The archive is stored, and extracted, inside the application-support
+/// directory. A failure (no asset for this platform, no network) is reported
+/// verbatim and recorded, so the interface can show what actually happened.
+#[tauri::command(async)]
+pub async fn download_virtual_device(state: State<'_, AppState>) -> Result<VirtualDeviceStatus, String> {
+    let host = state.host.clone();
+    match euterpe_core::virtual_device::download_latest().await {
+        Ok(downloaded) => {
+            host.set_driver_stored_version(downloaded.version).map_err(err_str)?;
+            Ok(host.virtual_device())
+        }
+        Err(err) => {
+            let _ = host.set_driver_error(err.to_string());
+            Err(err_str(err))
+        }
+    }
+}
+
+/// Install the virtual-device driver for the chosen scope.
+///
+/// When no package has been downloaded yet one is fetched first. Installing
+/// system-wide asks the operating system for administrator rights; the user
+/// scope never does. A cancelled prompt is reported, never treated as success.
+#[tauri::command(async)]
+pub async fn install_virtual_device(
+    state: State<'_, AppState>,
+    target: InstallTarget,
+) -> Result<VirtualDeviceStatus, String> {
+    let host = state.host.clone();
+    if !euterpe_core::virtual_device::supports_target(target) {
+        return Err(format!(
+            "the virtual audio device cannot be installed for the {} scope on this platform",
+            target.as_str()
+        ));
+    }
+    let extracted = match ensure_driver_package(&host).await {
+        Ok(path) => path,
+        Err(err) => {
+            let _ = host.set_driver_error(err.to_string());
+            return Err(err_str(err));
+        }
+    };
+    let version = host.virtual_device_config().stored_version;
+    match euterpe_core::virtual_device::install(&extracted, target) {
+        Ok(path) => {
+            host.set_driver_installed(path, target, version).map_err(err_str)?;
+            Ok(host.virtual_device())
+        }
+        Err(err) => {
+            let _ = host.set_driver_error(err.to_string());
+            Err(err_str(err))
+        }
+    }
+}
+
+/// Remove a previously installed virtual-device driver.
+#[tauri::command(async)]
+pub async fn uninstall_virtual_device(state: State<'_, AppState>) -> Result<VirtualDeviceStatus, String> {
+    let host = state.host.clone();
+    let target = host.virtual_device_config().install_target;
+    match euterpe_core::virtual_device::uninstall(target) {
+        Ok(()) => {
+            host.clear_driver_installed().map_err(err_str)?;
+            Ok(host.virtual_device())
+        }
+        Err(err) => {
+            let _ = host.set_driver_error(err.to_string());
+            Err(err_str(err))
+        }
+    }
+}
+
+/// Directory the driver package is extracted into, downloading it if needed.
+async fn ensure_driver_package(
+    host: &euterpe_core::Host,
+) -> euterpe_core::Result<std::path::PathBuf> {
+    let extracted = euterpe_core::virtual_device::extracted_dir();
+    if extracted.exists() {
+        return Ok(extracted);
+    }
+    let downloaded = euterpe_core::virtual_device::download_latest().await?;
+    let _ = host.set_driver_stored_version(downloaded.version);
+    Ok(downloaded.extracted)
 }
 
 // ---------------------------------------------------------------------------

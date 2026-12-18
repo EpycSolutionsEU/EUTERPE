@@ -8,6 +8,7 @@
 //! `not_configured` status until those credentials exist, so the service never
 //! fabricates a subscription, a payment or a delivered message.
 
+pub mod analytics;
 pub mod config;
 pub mod crypto;
 pub mod db;
@@ -16,6 +17,7 @@ pub mod mail;
 pub mod models;
 pub mod payments;
 pub mod plans;
+pub mod rbac;
 pub mod routes;
 pub mod schema;
 pub mod state;

@@ -16,7 +16,9 @@
 //!   control.
 //! * [`config`] – persistent JSON configuration and saved profiles.
 //! * [`diagnostics`] – cheap counters surfaced by the Diagnostics view.
+//! * [`analytics`] – the opt-in, pseudonymous analytics client and its queue.
 
+pub mod analytics;
 pub mod audio;
 pub mod config;
 pub mod diagnostics;
@@ -28,13 +30,15 @@ pub mod jni_bridge;
 pub mod host;
 pub mod net;
 pub mod platform;
+pub mod virtual_device;
 
+pub use analytics::{AnalyticsClient, AnalyticsConfig, DeviceMetadata, QueuedEvent};
 pub use audio::{
     AudioBackend, AudioDevice, AudioProcess, AudioSnapshot, Capabilities, ChannelId, ChannelOrigin,
     DeviceId, Direction, MeterLevel, MeterReading, MeterStatus, MixerChannel, VirtualDeviceState,
     VirtualDeviceStatus,
 };
-pub use config::{Config, ConfigStore, Profile};
+pub use config::{Config, ConfigStore, InstallTarget, Profile, VirtualDeviceConfig};
 pub use diagnostics::{Counter, Diagnostics, DiagnosticsReport};
 pub use error::{EuterpeError, Result};
 pub use host::{APP_VERSION, Host, channel_from_wire, channel_to_wire, platform_name};

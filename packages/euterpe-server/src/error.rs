@@ -28,6 +28,9 @@ pub enum ApiError {
     /// The request conflicts with existing state (duplicate email, revision clash).
     #[error("conflict: {0}")]
     Conflict(String),
+    /// The client sent too many requests in the allowed window.
+    #[error("rate limited: {0}")]
+    RateLimited(String),
     /// An external dependency (payment provider, mail transport) is not configured.
     #[error("not configured: {0}")]
     NotConfigured(String),
@@ -48,6 +51,7 @@ impl ApiError {
             ApiError::Forbidden(_) => "forbidden",
             ApiError::NotFound(_) => "not_found",
             ApiError::Conflict(_) => "conflict",
+            ApiError::RateLimited(_) => "rate_limited",
             ApiError::NotConfigured(_) => "not_configured",
             ApiError::Upstream(_) => "upstream_error",
             ApiError::Internal(_) => "internal_error",
@@ -62,6 +66,7 @@ impl ApiError {
             ApiError::Forbidden(_) => StatusCode::FORBIDDEN,
             ApiError::NotFound(_) => StatusCode::NOT_FOUND,
             ApiError::Conflict(_) => StatusCode::CONFLICT,
+            ApiError::RateLimited(_) => StatusCode::TOO_MANY_REQUESTS,
             // 503 tells the client the feature exists but the deployment has not
             // enabled it yet, which is exactly what an unconfigured provider is.
             ApiError::NotConfigured(_) => StatusCode::SERVICE_UNAVAILABLE,

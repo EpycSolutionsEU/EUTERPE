@@ -35,11 +35,19 @@ export type VirtualDeviceWireState =
   | "installed_disabled"
   | "error";
 
+/** Installation scope for the virtual audio device driver. */
+export type InstallTarget = "system" | "user";
+
 /** A point-in-time report on the optional EUTERPE virtual audio device. */
 export interface VirtualDeviceStatus {
   state: VirtualDeviceWireState;
   device_ids: string[];
   install_supported: boolean;
+  /**
+   * Installation scopes this platform really supports, as stable wire strings
+   * (`"system"`, `"user"`). Empty when the platform ships no driver.
+   */
+  supported_targets: string[];
   detail: string;
 }
 

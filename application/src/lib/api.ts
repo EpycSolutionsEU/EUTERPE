@@ -40,6 +40,7 @@ import type {
   StreamsStatus,
   SubscriptionView,
   TrustedPeer,
+  InstallTarget,
   VirtualDeviceStatus,
 } from "./types";
 
@@ -65,6 +66,13 @@ export const api = {
   capabilities: () => invoke<Capabilities>("get_capabilities"),
   /** State of the optional EUTERPE virtual audio device (real driver probe). */
   virtualDevice: () => invoke<VirtualDeviceStatus>("get_virtual_device"),
+  /** Download the driver package from the EUTERPE release and store it locally. */
+  downloadVirtualDevice: () => invoke<VirtualDeviceStatus>("download_virtual_device"),
+  /** Install the stored driver package for the chosen scope (may prompt for admin). */
+  installVirtualDevice: (target: InstallTarget) =>
+    invoke<VirtualDeviceStatus>("install_virtual_device", { target }),
+  /** Remove the installed driver from its configured scope. */
+  uninstallVirtualDevice: () => invoke<VirtualDeviceStatus>("uninstall_virtual_device"),
 
   // Local audio ------------------------------------------------------------
   snapshot: () => invoke<AudioSnapshot>("get_snapshot"),

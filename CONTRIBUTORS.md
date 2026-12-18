@@ -5,8 +5,8 @@ repository. It is a recognition document only. It is **not** an access control
 list and does not grant any repository permissions. Permissions are managed
 exclusively through GitHub repository settings.
 
-Every person is listed with the information that is actually known. The list is
-intentionally initialized empty - do not invent names or contributions.
+Every person is listed with the information that is actually known. Do not
+invent names or contributions.
 
 ---
 
@@ -17,7 +17,7 @@ reviews, releases and standards compliance.
 
 | Display name | GitHub | Role | Notes |
 | ------------ | ------ | ---- | ----- |
-| _none yet_   |        |      |       |
+| David Stüwe  | [EinsWurmi](https://github.com/EinsWurmi) | Project Maintainer | Repository owner and maintainer |
 
 ## Core Contributors
 

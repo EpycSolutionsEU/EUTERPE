@@ -174,3 +174,68 @@ jobs:
             .build/target/*/release/bundle/**
           if-no-files-found: warn
           retention-days: 14
+
+  # Builds the optional EUTERPE virtual-audio-device packages and attaches them
+  # to the GitHub Release. They are ordinary release assets the desktop app
+  # downloads on request (see euterpe-core::virtual_device); the app never ships
+  # or installs them on its own. Runs after `publish` so the Release exists.
+  drivers:
+    name: Driver - ${{ matrix.name }}
+    runs-on: ${{ matrix.platform }}
+    needs: publish
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            platform: macos-latest
+            shell: bash
+            build: bash drivers/macos/build.sh --sign "${MACOS_SIGN_IDENTITY:--}"
+            out: target/drivers/macos/EUTERPEVirtualAudioDevice-macos.driver.zip
+            asset: EUTERPEVirtualAudioDevice-macos.driver.zip
+          - name: Linux
+            platform: ubuntu-22.04
+            shell: bash
+            build: bash drivers/linux/build.sh
+            out: target/drivers/linux/euterpe-virtual-audio-linux.zip
+            asset: euterpe-virtual-audio-linux.zip
+          - name: Windows
+            platform: windows-latest
+            shell: pwsh
+            # The Windows driver is a WDM/PortCls package built with the WDK;
+            # build.ps1 compiles it with MSBuild, creates the catalog with
+            # Inf2Cat and packages `EUTERPEVirtualAudioDevice/install.ps1`
+            # together with the .sys/.inf/devcon.exe. Without a signing
+            # certificate the catalog is left unsigned (test signing only).
+            build: ./drivers/windows/build.ps1
+            out: target/drivers/windows/EUTERPEVirtualAudioDevice-windows.zip
+            asset: EUTERPEVirtualAudioDevice-windows.zip
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build the driver package
+        shell: ${{ matrix.shell }}
+        env:
+          # A shipping macOS build must sign with a Developer ID so CoreAudio
+          # loads the plug-in; without the secret the build falls back to the
+          # ad-hoc identity (`-`), which is only loadable on the build machine.
+          MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+        run: ${{ matrix.build }}
+
+      - name: Upload the driver artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: euterpe-driver-${{ matrix.name }}
+          path: ${{ matrix.out }}
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Attach the driver to the release
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${GITHUB_REF_NAME}" "${{ matrix.out }}" --clobber

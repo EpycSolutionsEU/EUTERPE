@@ -20,7 +20,7 @@ use crate::audio::mixer::{ChannelId, DeviceRef, MixerChannel};
 use crate::audio::types::{
     AudioSnapshot, Capabilities, DeviceId, Direction, MeterLevel, ProcessKind, VirtualDeviceStatus,
 };
-use crate::config::{Config, ConfigStore};
+use crate::config::{Config, ConfigStore, InstallTarget, VirtualDeviceConfig};
 use crate::diagnostics::{Counter, Diagnostics, DiagnosticsReport};
 use crate::error::{EuterpeError, Result};
 use crate::net::pairing::PairingStore;
@@ -102,6 +102,56 @@ impl Host {
     /// installed only when the operating system lists it.
     pub fn virtual_device(&self) -> VirtualDeviceStatus {
         self.backend.virtual_device()
+    }
+
+    /// Persisted virtual-device download/install state.
+    pub fn virtual_device_config(&self) -> VirtualDeviceConfig {
+        self.config.lock().virtual_device.clone()
+    }
+
+    /// Record the release version of the driver archive now stored on disk.
+    pub fn set_driver_stored_version(&self, version: impl Into<String>) -> Result<()> {
+        self.update_config(|config| {
+            config.virtual_device.stored_version = Some(version.into());
+            config.virtual_device.last_error = None;
+        })
+    }
+
+    /// Record a successful installation and where it landed.
+    pub fn set_driver_installed(
+        &self,
+        path: impl Into<String>,
+        target: InstallTarget,
+        version: Option<String>,
+    ) -> Result<()> {
+        let installed_at = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|elapsed| elapsed.as_millis() as u64)
+            .unwrap_or(0);
+        self.update_config(|config| {
+            config.virtual_device.install_target = target;
+            config.virtual_device.installed_path = Some(path.into());
+            config.virtual_device.installed_version = version;
+            config.virtual_device.installed_at_ms = Some(installed_at);
+            config.virtual_device.last_error = None;
+        })
+    }
+
+    /// Clear the recorded installation after an uninstall.
+    pub fn clear_driver_installed(&self) -> Result<()> {
+        self.update_config(|config| {
+            config.virtual_device.installed_path = None;
+            config.virtual_device.installed_version = None;
+            config.virtual_device.installed_at_ms = None;
+            config.virtual_device.last_error = None;
+        })
+    }
+
+    /// Record the message of the last failed download or install attempt.
+    pub fn set_driver_error(&self, message: impl Into<String>) -> Result<()> {
+        self.update_config(|config| {
+            config.virtual_device.last_error = Some(message.into());
+        })
     }
 
     /// Identity advertised to peers. The host holds both roles because EUTERPE

@@ -12,6 +12,33 @@ dates, features or fixes.
 
 ## [Unreleased]
 
+### Added
+
+- Optional EUTERPE virtual audio device, installable from the application. The
+  application downloads the driver package for the current platform from the
+  GitHub release, stores it in its application-support directory and installs it
+  only after an explicit user action; the device is reported as installed only
+  when the operating system actually lists it. The release pipeline builds and
+  attaches one package per platform: a CoreAudio `AudioServerPlugIn` for macOS
+  (signed with a Developer ID when one is configured), a PipeWire configuration
+  fragment for Linux, and a WDM/PortCls WaveRT driver for Windows. System-wide
+  installation prompts for administrator rights on macOS and Windows; the app
+  never installs a driver on its own.
+- Opt-in, pseudonymous analytics: a client SDK in `euterpe-core` (consent-gated
+  capture, a fixed event and property catalogue, a bounded local queue) and the
+  matching ingest, aggregation, dashboard and retention maintenance in
+  `euterpe-server`. Analytics never uses an account session, never joins an event
+  to an account and never sends an IP address or a device identifier; it is never
+  on the local audio path, so local audio keeps working while analytics is off or
+  the backend is unreachable.
+- Role-based access control in the backend: roles and permissions defined in code
+  (`user`, `analyst`, `admin`), a route-level permission check, and an admin
+  surface for assigning roles and reading aggregated analytics.
+- In-app auto-updater: an installed release checks for updates on startup and,
+  when one is found, downloads, installs and relaunches into it unattended.
+  Development builds keep the explicit install action, so a published release
+  never overwrites a working build.
+
 ### Changed
 
 - The EUTERPE backend (`euterpe-server`) is now a mandatory part of the product
@@ -26,13 +53,11 @@ dates, features or fixes.
   local devices and profiles) and direct device-to-device audio keep working
   without the backend. Releases, update checks, version checks, release metadata
   and download assets remain on GitHub and were not moved into the backend.
+- The application version was raised from `0.1.0-alpha.2` to `0.2.0-alpha`.
 
-### Added
+### Fixed
 
-- In-app auto-updater: an installed release checks for updates on startup and,
-  when one is found, downloads, installs and relaunches into it unattended.
-  Development builds keep the explicit install action, so a published release
-  never overwrites a working build.
+- _none_
 
 ## [0.1.0-alpha.2] - 2026-12-18
 

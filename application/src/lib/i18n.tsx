@@ -330,6 +330,18 @@ const de: Record<string, string> = {
     "Diese Entwicklungsversion enthält keinen signierten Treiber. Die Installation ist deshalb nicht verfügbar; der Status wird ehrlich als „nicht installiert“ angezeigt.",
   "settings.virtual.managed":
     "Die Installation erfolgt bewusst über einen nativen, signierten Installer. EUTERPE registriert sich niemals selbst als Audiogerät.",
+  "settings.virtual.scope": "Installationsumfang",
+  "settings.virtual.scopeSystem": "Systemweit (alle Benutzer)",
+  "settings.virtual.scopeUser": "Nur dieser Benutzer",
+  "settings.virtual.scopeFixed": "Auf dieser Plattform ist nur der systemweite Umfang möglich.",
+  "settings.virtual.download": "Herunterladen",
+  "settings.virtual.install": "Installieren",
+  "settings.virtual.remove": "Deinstallieren",
+  "settings.virtual.downloadInfo":
+    "Der Treiber wird aus dem EUTERPE-Release geladen und in den lokalen App-Daten gespeichert (Bundle plus Status).",
+  "settings.virtual.installInfo":
+    "Ohne vorherigen Download wird der Treiber automatisch geladen. Die systemweite Installation fordert Administratorrechte an; der Benutzer-Umfang nicht.",
+  "settings.virtual.working": "Vorgang läuft…",
   "settings.network": "Netzwerk",
   "settings.networkDesc": "Ports der Steuer- und Audio-Ebene.",
   "settings.controlPort": "Steuer-Port (TCP)",
@@ -776,6 +788,18 @@ const en: Record<string, string> = {
     "This development build ships no signed driver. Installation is therefore unavailable; the status is reported honestly as \u201cnot installed\u201d.",
   "settings.virtual.managed":
     "Installation is done deliberately through a native, signed installer. EUTERPE never registers itself as an audio device.",
+  "settings.virtual.scope": "Installation scope",
+  "settings.virtual.scopeSystem": "System-wide (all users)",
+  "settings.virtual.scopeUser": "This user only",
+  "settings.virtual.scopeFixed": "Only the system-wide scope is available on this platform.",
+  "settings.virtual.download": "Download",
+  "settings.virtual.install": "Install",
+  "settings.virtual.remove": "Remove",
+  "settings.virtual.downloadInfo":
+    "The driver is fetched from the EUTERPE release and stored in the local app data (bundle plus status).",
+  "settings.virtual.installInfo":
+    "Without a prior download the driver is fetched automatically. System-wide installation asks for administrator rights; the user scope does not.",
+  "settings.virtual.working": "Working…",
   "settings.network": "Network",
   "settings.networkDesc": "Control and audio plane ports.",
   "settings.controlPort": "Control port (TCP)",

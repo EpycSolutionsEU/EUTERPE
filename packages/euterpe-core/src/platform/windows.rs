@@ -69,9 +69,13 @@ use crate::audio::grouping::{
 use crate::audio::mixer::ChannelId;
 use crate::audio::types::{
     AudioDevice, AudioProcess, Capabilities, DeviceId, Direction, MeterLevel, MeterReading,
-    MeterStatus, Platform,
+    MeterStatus, Platform, VirtualDeviceState, VirtualDeviceStatus,
 };
 use crate::error::{EuterpeError, Result};
+
+/// Friendly-name prefix of the EUTERPE virtual endpoint. Used to detect a real,
+/// installed virtual device among the enumerated WASAPI endpoints.
+const VIRTUAL_DEVICE_NAME_PREFIX: &str = "EUTERPE Virtual Audio Device";
 
 /// Windows WASAPI backend.
 pub struct WindowsBackend {
@@ -812,6 +816,55 @@ impl AudioBackend for WindowsBackend {
 
     fn devices(&self) -> Result<Vec<AudioDevice>> {
         self.com.run(collect_devices)
+    }
+
+    fn virtual_device(&self) -> VirtualDeviceStatus {
+        // Real detection: WASAPI lists the EUTERPE endpoint under its friendly
+        // name. Install support and the available scopes come from the shared
+        // driver module, so the UI mirrors the platform rules without
+        // duplicating them.
+        let installable = crate::virtual_device::supported();
+        let targets = crate::virtual_device::supported_targets();
+        let mut device_ids = Vec::new();
+        if let Ok(devices) = self.com.run(collect_devices) {
+            for device in devices {
+                if device.name.starts_with(VIRTUAL_DEVICE_NAME_PREFIX) {
+                    device_ids.push(device.id);
+                }
+            }
+        }
+
+        if device_ids.is_empty() {
+            return VirtualDeviceStatus {
+                state: if installable {
+                    VirtualDeviceState::InstallAvailable
+                } else {
+                    VirtualDeviceState::NotInstalled
+                },
+                device_ids: Vec::new(),
+                install_supported: installable,
+                supported_targets: targets,
+                detail: if installable {
+                    "The EUTERPE virtual audio device is not installed. It can be downloaded from \
+                     the EUTERPE release and installed on request; EUTERPE never installs it on \
+                     its own."
+                        .into()
+                } else {
+                    "The optional EUTERPE virtual audio device is not installed and this build \
+                     provides no installer for it."
+                        .into()
+                },
+            };
+        }
+
+        VirtualDeviceStatus {
+            state: VirtualDeviceState::InstalledAvailable,
+            device_ids,
+            install_supported: installable,
+            supported_targets: targets,
+            detail: "The EUTERPE virtual audio device is installed and the system lists it."
+                .into(),
+        }
     }
 
     fn default_device(&self, direction: Direction) -> Result<Option<DeviceId>> {

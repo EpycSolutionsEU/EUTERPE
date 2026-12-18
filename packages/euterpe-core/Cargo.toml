@@ -31,6 +31,9 @@ anyhow = "1.0.105"
 # HTTP client for the central account/cloud backend. TLS is rustls so the
 # core has no OpenSSL/system TLS build dependency on any platform.
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+# Unpacks the downloaded virtual-audio-device driver archive. Pure Rust; the
+# `deflate` feature covers the archives the release pipeline produces.
+zip = { version = "9.9", default-features = false, features = ["deflate"] }
 # Only pulled in by the `android-jni` feature. Kept as a normal optional
 # dependency (not target gated) so the bridge still type checks on desktop CI.
 jni = { version = "0.21", optional = true }

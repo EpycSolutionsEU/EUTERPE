@@ -788,7 +788,10 @@ impl CloudClient {
 }
 
 /// Parse a non-success response body into a [`CloudError`].
-fn parse_error(status: u16, bytes: &[u8]) -> CloudError {
+///
+/// Shared with the analytics client, which talks to the same backend and uses
+/// the same `{code, message}` error shape.
+pub(crate) fn parse_error(status: u16, bytes: &[u8]) -> CloudError {
     match serde_json::from_slice::<ErrorBody>(bytes) {
         Ok(body) => CloudError::Api {
             status,
@@ -804,7 +807,9 @@ fn parse_error(status: u16, bytes: &[u8]) -> CloudError {
 }
 
 /// Trim trailing slashes from a base URL.
-fn normalise_base(base: String) -> String {
+///
+/// Shared with the analytics client so both resolve the same backend base URL.
+pub(crate) fn normalise_base(base: String) -> String {
     base.trim().trim_end_matches('/').to_string()
 }
 

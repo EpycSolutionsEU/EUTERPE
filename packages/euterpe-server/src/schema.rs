@@ -110,4 +110,82 @@ CREATE TABLE IF NOT EXISTS payment_events (
     received_at INTEGER NOT NULL,
     UNIQUE(provider, event_id)
 );
+
+-- Role-based access control. Accounts carry roles; roles carry permissions.
+-- Keeping this separate from `users` means a role change never touches account
+-- data and the permission catalogue stays a single source of truth in code.
+CREATE TABLE IF NOT EXISTS roles (
+    id          TEXT PRIMARY KEY,
+    name        TEXT NOT NULL UNIQUE,
+    description TEXT NOT NULL DEFAULT '',
+    built_in    INTEGER NOT NULL DEFAULT 0,
+    created_at  INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS role_permissions (
+    role_id    TEXT NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
+    permission TEXT NOT NULL,
+    PRIMARY KEY (role_id, permission)
+);
+
+CREATE TABLE IF NOT EXISTS user_roles (
+    user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role_id    TEXT NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
+    granted_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, role_id)
+);
+CREATE INDEX IF NOT EXISTS idx_user_roles_user ON user_roles(user_id);
+
+-- Analytics. Deliberately separate from the account, billing and device tables:
+-- an event is keyed only by a pseudonymous installation id and is never joined
+-- to a user account. No IP address, no e-mail and no device identifier is ever
+-- stored here.
+CREATE TABLE IF NOT EXISTS analytics_installations (
+    id              TEXT PRIMARY KEY,
+    platform        TEXT NOT NULL DEFAULT '',
+    os_version      TEXT NOT NULL DEFAULT '',
+    app_version     TEXT NOT NULL DEFAULT '',
+    release_channel TEXT NOT NULL DEFAULT '',
+    first_seen_at   INTEGER NOT NULL,
+    last_seen_at    INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS analytics_events (
+    event_id        TEXT PRIMARY KEY,
+    installation_id TEXT NOT NULL,
+    kind            TEXT NOT NULL,
+    occurred_at     INTEGER NOT NULL,
+    received_at     INTEGER NOT NULL,
+    app_version     TEXT NOT NULL DEFAULT '',
+    platform        TEXT NOT NULL DEFAULT '',
+    os_version      TEXT NOT NULL DEFAULT '',
+    release_channel TEXT NOT NULL DEFAULT '',
+    schema_version  INTEGER NOT NULL DEFAULT 1,
+    properties      TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS idx_analytics_events_received ON analytics_events(received_at);
+CREATE INDEX IF NOT EXISTS idx_analytics_events_install ON analytics_events(installation_id);
+CREATE INDEX IF NOT EXISTS idx_analytics_events_kind ON analytics_events(kind);
+
+-- Consent ledger. One row per consent change so a revocation stays auditable
+-- without needing raw event data.
+CREATE TABLE IF NOT EXISTS analytics_consent (
+    id              TEXT PRIMARY KEY,
+    installation_id TEXT NOT NULL,
+    granted         INTEGER NOT NULL,
+    consent_version TEXT NOT NULL DEFAULT '',
+    policy_version  TEXT NOT NULL DEFAULT '',
+    recorded_at     INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_analytics_consent_install ON analytics_consent(installation_id);
+
+-- Daily aggregates. These survive the raw-data retention window because they
+-- only ever hold counts, never an installation id.
+CREATE TABLE IF NOT EXISTS analytics_daily (
+    day       TEXT NOT NULL,
+    metric    TEXT NOT NULL,
+    dimension TEXT NOT NULL DEFAULT '',
+    count     INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, metric, dimension)
+);
 "#;

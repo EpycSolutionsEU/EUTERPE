@@ -45,26 +45,6 @@ use meter::MeterManager;
 /// is treated as installed unless the operating system actually lists it.
 pub const VIRTUAL_DEVICE_UID_PREFIX: &str = "com.euterpe.virtual.";
 
-/// File name of the signed driver bundle a shipping build would embed.
-const VIRTUAL_DEVICE_BUNDLE: &str = "EUTERPEVirtualAudioDevice.driver";
-
-/// Locate a bundled virtual-device installer, if this build ships one.
-///
-/// A shipping build embeds the signed `.driver` in its application bundle; a
-/// development build has it beside the binary. When it is absent the device is
-/// simply not installable from this build — reported honestly, never faked.
-fn bundled_driver() -> Option<std::path::PathBuf> {
-    let exe = std::env::current_exe().ok()?;
-    let dir = exe.parent()?;
-    let candidates = [
-        // Shipped layout: .../EUTERPE.app/Contents/Resources/<bundle>
-        dir.join("../Resources").join(VIRTUAL_DEVICE_BUNDLE),
-        // Development layout: next to the running binary.
-        dir.join(VIRTUAL_DEVICE_BUNDLE),
-    ];
-    candidates.into_iter().find(|path| path.exists())
-}
-
 /// Scope constant for a direction.
 fn scope_of(direction: Direction) -> u32 {
     match direction {
@@ -617,26 +597,28 @@ impl AudioBackend for MacOsBackend {
         }
 
         if device_ids.is_empty() {
-            // Nothing is installed. Offer installation only when this build
-            // really ships the signed driver; otherwise state that plainly.
-            return match bundled_driver() {
-                Some(_) => VirtualDeviceStatus {
-                    state: VirtualDeviceState::InstallAvailable,
-                    device_ids: Vec::new(),
-                    install_supported: true,
-                    detail: "The EUTERPE virtual audio device is not installed. It can be \
-                             installed from this build on request; EUTERPE never installs it \
-                             on its own."
-                        .into(),
+            // Nothing is installed. Installing is possible whenever this build
+            // can fetch the driver package; the user is asked explicitly, the
+            // device is never installed on its own.
+            let installable = crate::virtual_device::supported();
+            return VirtualDeviceStatus {
+                state: if installable {
+                    VirtualDeviceState::InstallAvailable
+                } else {
+                    VirtualDeviceState::NotInstalled
                 },
-                None => VirtualDeviceStatus {
-                    state: VirtualDeviceState::NotInstalled,
-                    device_ids: Vec::new(),
-                    install_supported: false,
-                    detail: "The optional EUTERPE virtual audio device is not installed. It is a \
-                             separate, signed CoreAudio driver and is never installed \
-                             automatically."
-                        .into(),
+                device_ids: Vec::new(),
+                install_supported: installable,
+                supported_targets: crate::virtual_device::supported_targets(),
+                detail: if installable {
+                    "The EUTERPE virtual audio device is not installed. It can be downloaded from \
+                     the EUTERPE release and installed on request; EUTERPE never installs it on \
+                     its own."
+                        .into()
+                } else {
+                    "The optional EUTERPE virtual audio device is not installed and this build \
+                     provides no installer for it."
+                        .into()
                 },
             };
         }
@@ -655,6 +637,7 @@ impl AudioBackend for MacOsBackend {
             },
             device_ids,
             install_supported: true,
+            supported_targets: crate::virtual_device::supported_targets(),
             detail: detail.into(),
         }
     }

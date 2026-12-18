@@ -1,0 +1,179 @@
+; EUTERPE virtual audio device - driver installation information.
+;
+; Installs the EUTERPE virtual audio device, a root-enumerated PortCls/WaveRT
+; function driver. The device is a plain WDM driver (no KMDF, see adapter.cpp),
+; so this INF deliberately has no [*.Wdf] section.
+;
+; The three subdevice names below MUST match the names the adapter passes to
+; PcRegisterSubdevice in adapter.cpp (EUTERPE_SUBDEVICE_WAVE_RENDER,
+; EUTERPE_SUBDEVICE_WAVE_CAPTURE, EUTERPE_SUBDEVICE_TOPOLOGY in common.h):
+; a mismatch leaves the KS interfaces unregistered and the endpoints never
+; appear.
+;
+; The friendly names all begin with "EUTERPE Virtual Audio Device" because the
+; EUTERPE desktop application recognises its own endpoint by that prefix when it
+; enumerates the WASAPI endpoints (VIRTUAL_DEVICE_NAME_PREFIX in
+; euterpe-core::platform::windows).
+
+[Version]
+Signature   = "$Windows NT$"
+Class       = MEDIA
+ClassGUID   = {4d36e96c-e325-11ce-bfc1-08002be10318}
+Provider    = %ProviderName%
+DriverVer   = 12/19/2026, 0.1.0.0
+CatalogFile = EUTERPEVirtualAudioDevice.cat
+PnpLockDown = 1
+
+; -----------------------------------------------------------------------------
+; Source media
+; -----------------------------------------------------------------------------
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+EUTERPEVirtualAudioDevice.sys = 1,,
+
+; -----------------------------------------------------------------------------
+; Models
+; -----------------------------------------------------------------------------
+[Manufacturer]
+%MfgName% = EUTERPE, NTamd64
+
+[EUTERPE.NTamd64]
+%EUTERPE.DeviceDesc% = EUTERPE_SA, ROOT\EUTERPEVirtualAudioDevice
+
+[DestinationDirs]
+EUTERPE_SA.CopyList = 13 ; 13 = driver package's DriverStore directory
+
+; -----------------------------------------------------------------------------
+; DDInstall
+; -----------------------------------------------------------------------------
+[EUTERPE_SA.CopyList]
+EUTERPEVirtualAudioDevice.sys
+
+[EUTERPE_SA.NT]
+Include    = ks.inf, wdmaudio.inf
+Needs      = KS.Registration, WDMAUDIO.Registration
+CopyFiles  = EUTERPE_SA.CopyList
+AddReg     = EUTERPE_SA.AddReg
+
+[EUTERPE_SA.AddReg]
+; Legacy multimedia mapping so winmm/MME applications see the device as well as
+; WASAPI. AssociatedFilters pulls in the standard system filter drivers.
+HKR,,AssociatedFilters,,"wdmaud,swmidi,redbook"
+HKR,,Driver,,EUTERPEVirtualAudioDevice.sys
+HKR,Drivers,SubClasses,,"wave,mixer"
+
+HKR,Drivers\wave\wdmaud.drv,Driver,,wdmaud.drv
+HKR,Drivers\mixer\wdmaud.drv,Driver,,wdmaud.drv
+HKR,Drivers\wave\wdmaud.drv,Description,,%EUTERPE.DeviceDesc%
+HKR,Drivers\mixer\wdmaud.drv,Description,,%EUTERPE.DeviceDesc%
+
+; -----------------------------------------------------------------------------
+; KS interfaces
+;
+; The names (the third field of AddInterface) are the reference strings the
+; adapter registered for each subdevice; they must match exactly.
+; -----------------------------------------------------------------------------
+[EUTERPE_SA.NT.Interfaces]
+; Render endpoint (WaveRender wave filter + the shared Topology filter).
+AddInterface = %KSCATEGORY_AUDIO%,    %KSNAME_WaveRender%,  EUTERPE.I.WaveRender
+AddInterface = %KSCATEGORY_RENDER%,   %KSNAME_WaveRender%,  EUTERPE.I.WaveRender
+AddInterface = %KSCATEGORY_REALTIME%, %KSNAME_WaveRender%,  EUTERPE.I.WaveRender
+
+; Capture endpoint (WaveCapture wave filter + the shared Topology filter).
+AddInterface = %KSCATEGORY_AUDIO%,    %KSNAME_WaveCapture%, EUTERPE.I.WaveCapture
+AddInterface = %KSCATEGORY_CAPTURE%,  %KSNAME_WaveCapture%, EUTERPE.I.WaveCapture
+AddInterface = %KSCATEGORY_REALTIME%, %KSNAME_WaveCapture%, EUTERPE.I.WaveCapture
+
+; The single topology filter carries both the render and the capture node graph.
+AddInterface = %KSCATEGORY_AUDIO%,    %KSNAME_Topology%,    EUTERPE.I.Topology
+AddInterface = %KSCATEGORY_TOPOLOGY%, %KSNAME_Topology%,    EUTERPE.I.Topology
+
+; --- render wave filter -----------------------------------------------------
+[EUTERPE.I.WaveRender]
+AddReg = EUTERPE.I.WaveRender.AddReg
+
+[EUTERPE.I.WaveRender.AddReg]
+HKR,,CLSID,,%Proxy.CLSID%
+HKR,,FriendlyName,,%EUTERPE.WaveRender.szPname%
+HKR,EP\0,%PKEY_AudioEndpoint_Association%,,%KSNODETYPE_ANY%
+HKR,EP\0,%PKEY_AudioEndpoint_Supports_EventDriven_Mode%,0x00010001,0x1
+
+; --- capture wave filter ----------------------------------------------------
+[EUTERPE.I.WaveCapture]
+AddReg = EUTERPE.I.WaveCapture.AddReg
+
+[EUTERPE.I.WaveCapture.AddReg]
+HKR,,CLSID,,%Proxy.CLSID%
+HKR,,FriendlyName,,%EUTERPE.WaveCapture.szPname%
+HKR,EP\0,%PKEY_AudioEndpoint_Association%,,%KSNODETYPE_ANY%
+HKR,EP\0,%PKEY_AudioEndpoint_Supports_EventDriven_Mode%,0x00010001,0x1
+
+; --- shared topology filter -------------------------------------------------
+[EUTERPE.I.Topology]
+AddReg = EUTERPE.I.Topology.AddReg
+
+[EUTERPE.I.Topology.AddReg]
+HKR,,CLSID,,%Proxy.CLSID%
+HKR,,FriendlyName,,%EUTERPE.Topology.szPname%
+
+; -----------------------------------------------------------------------------
+; Kernel service
+; -----------------------------------------------------------------------------
+[EUTERPE_SA.NT.Services]
+AddService = EUTERPEVirtualAudioDevice, 0x00000002, EUTERPE_Service_Inst
+
+[EUTERPE_Service_Inst]
+DisplayName   = %EUTERPE.SvcDesc%
+ServiceType   = 1      ; SERVICE_KERNEL_DRIVER
+StartType     = 3      ; SERVICE_DEMAND_START
+ErrorControl  = 1      ; SERVICE_ERROR_NORMAL
+ServiceBinary = %13%\EUTERPEVirtualAudioDevice.sys
+
+; -----------------------------------------------------------------------------
+; Device object settings
+; -----------------------------------------------------------------------------
+[EUTERPE_SA.NT.HW]
+AddReg = EUTERPE_SA.HW.AddReg
+
+[EUTERPE_SA.HW.AddReg]
+; FILE_DEVICE_SOUND
+HKR,,DeviceType,0x10001,0x0000001D
+; SDDL_DEVOBJ_SYS_ALL_ADM_RWX_WORLD_RWX_RES_RWX
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GRGWGX;;;BA)(A;;GRGWGX;;;WD)(A;;GRGWGX;;;RC)"
+
+; -----------------------------------------------------------------------------
+; Strings
+; -----------------------------------------------------------------------------
+[Strings]
+
+; Localizable
+ProviderName          = "EpycSolutions Group"
+MfgName               = "EpycSolutions Group"
+DiskName              = "EUTERPE Virtual Audio Device Driver Disk"
+EUTERPE.DeviceDesc    = "EUTERPE Virtual Audio Device"
+EUTERPE.SvcDesc       = "EUTERPE Virtual Audio Device Driver"
+
+; The endpoint names the application looks for. They all start with the
+; EUTERPE virtual-device prefix.
+EUTERPE.WaveRender.szPname  = "EUTERPE Virtual Audio Device"
+EUTERPE.WaveCapture.szPname = "EUTERPE Virtual Audio Device"
+EUTERPE.Topology.szPname    = "EUTERPE Virtual Audio Device"
+
+; Non-localizable
+KSNAME_WaveRender  = "WaveRender"
+KSNAME_WaveCapture = "WaveCapture"
+KSNAME_Topology    = "Topology"
+
+Proxy.CLSID        = "{17CCA71B-ECD7-11D0-B908-00A0C9223196}"
+KSCATEGORY_AUDIO    = "{6994AD04-93EF-11D0-A3CC-00A0C9223196}"
+KSCATEGORY_RENDER   = "{65E8773E-8F56-11D0-A3B9-00A0C9223196}"
+KSCATEGORY_CAPTURE  = "{65E8773D-8F56-11D0-A3B9-00A0C9223196}"
+KSCATEGORY_REALTIME = "{EB115FFC-10C8-4964-831D-6DCB02E6F23F}"
+KSCATEGORY_TOPOLOGY = "{DDA54A40-1E4C-11D1-A050-405705C10000}"
+
+KSNODETYPE_ANY = "{00000000-0000-0000-0000-000000000000}"
+
+PKEY_AudioEndpoint_Association               = "{1DA5D803-D492-4EDD-8C23-E0C0FFEE7F0E},2"
+PKEY_AudioEndpoint_Supports_EventDriven_Mode = "{1DA5D803-D492-4EDD-8C23-E0C0FFEE7F0E},7"

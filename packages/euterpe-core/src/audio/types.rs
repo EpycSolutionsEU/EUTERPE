@@ -264,6 +264,10 @@ pub struct VirtualDeviceStatus {
     pub device_ids: Vec<DeviceId>,
     /// True when this host can actually install and uninstall the driver.
     pub install_supported: bool,
+    /// Installation scopes this platform really supports, as stable wire strings
+    /// (`"system"`, `"user"`). Empty when the platform ships no driver.
+    #[serde(default)]
+    pub supported_targets: Vec<String>,
     /// Human readable explanation of the state, shown verbatim in the UI.
     pub detail: String,
 }
@@ -275,6 +279,7 @@ impl VirtualDeviceStatus {
             state: VirtualDeviceState::NotInstalled,
             device_ids: Vec::new(),
             install_supported: false,
+            supported_targets: Vec::new(),
             detail: detail.into(),
         }
     }
