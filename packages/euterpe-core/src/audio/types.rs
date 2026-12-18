@@ -10,6 +10,51 @@ use serde::{Deserialize, Serialize};
 /// Stable identifier for an audio device within a backend.
 pub type DeviceId = String;
 
+/// The operating system an audio source was discovered on.
+///
+/// Every source carries its platform so a mixer entry can never be mistaken for
+/// a source of another host, and so the same normalized model can describe
+/// CoreAudio, WASAPI and PipeWire sources alike.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Platform {
+    /// macOS (CoreAudio).
+    MacOs,
+    /// Windows (WASAPI).
+    Windows,
+    /// Linux (PipeWire / PulseAudio).
+    Linux,
+    /// A host the running process cannot identify (e.g. a remote snapshot from
+    /// a future build).
+    #[default]
+    Unknown,
+}
+
+impl Platform {
+    /// Lower-case platform tag used inside stable source identifiers.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Platform::MacOs => "macos",
+            Platform::Windows => "windows",
+            Platform::Linux => "linux",
+            Platform::Unknown => "unknown",
+        }
+    }
+
+    /// The platform this build is compiled for.
+    pub const fn current() -> Platform {
+        if cfg!(target_os = "macos") {
+            Platform::MacOs
+        } else if cfg!(target_os = "windows") {
+            Platform::Windows
+        } else if cfg!(target_os = "linux") {
+            Platform::Linux
+        } else {
+            Platform::Unknown
+        }
+    }
+}
+
 /// Whether a device/stream is used for capture (input) or rendering (output).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -70,22 +115,28 @@ pub enum ProcessKind {
     Helper,
 }
 
-/// An application producing or consuming audio on the host.
+/// One logical audio source: an *application*, not an operating-system process.
 ///
-/// On Windows this maps 1:1 to an `IAudioSessionControl2` session. On macOS it
-/// maps to a CoreAudio Process object (macOS 14.2+) or, when unavailable, to an
-/// empty list with a capability note.
+/// On Windows a session list item used to map 1:1 to an
+/// `IAudioSessionControl2` session and on macOS to a single CoreAudio Process
+/// object. Both were wrong: one user-facing application is routinely rendered
+/// by several processes and several audio sessions. Every backend now runs its
+/// normalized discovery facts through the shared grouping engine
+/// ([`crate::audio::grouping`]) and emits exactly one `AudioProcess` per logical
+/// application, with the underlying processes and sessions listed alongside.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AudioProcess {
-    /// Backend specific id (Windows session instance id, macOS process object id).
+    /// Stable application id. Never derived from a pid alone, because pids are
+    /// reused after a process exits; it is built from a verified application
+    /// identity, an installation root or an executable path.
     pub id: String,
     /// Display name of the application (localised application name when known).
     pub name: String,
-    /// Process identifier when known.
+    /// Representative process id, kept for the detail view.
     pub pid: Option<u32>,
     /// Bundle id (macOS) or executable path (Windows) when known.
     pub bundle_id: Option<String>,
-    /// True when the process currently renders audio.
+    /// True when any of the application's processes currently renders audio.
     pub is_outputting: bool,
     /// Per-application volume 0.0..=1.0 when controllable.
     pub volume: Option<f32>,
@@ -100,10 +151,26 @@ pub struct AudioProcess {
     /// Application icon as a `data:` URI, when the platform can provide one.
     #[serde(default)]
     pub icon: Option<String>,
+    /// Platform this source was discovered on.
+    #[serde(default)]
+    pub platform: Platform,
+    /// Verified native application identity the grouping was based on: a macOS
+    /// bundle id, a Windows `AppUserModelID` or package family name, or a Linux
+    /// desktop application id. `None` when the application exposes none.
+    #[serde(default)]
+    pub native_app_id: Option<String>,
+    /// Every operating-system process id currently folded into this
+    /// application; the detail view lists them, the mixer does not.
+    #[serde(default)]
+    pub process_ids: Vec<u32>,
+    /// Every operating-system audio session id currently folded into this
+    /// application, kept separately controllable where the OS allows it.
+    #[serde(default)]
+    pub session_ids: Vec<String>,
 }
 
 /// A live level reading for a source.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct MeterLevel {
     /// Peak amplitude in the range 0.0..=1.0.
     pub peak: f32,

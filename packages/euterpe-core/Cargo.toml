@@ -52,11 +52,16 @@ objc2-core-audio = { version = "0.3.2", default-features = false, features = ["s
 # enabled here as well. `NSResponder` and `objc2-core-foundation` are hard
 # requirements: the former gates every control and view initialiser, the latter
 # gates the status item length constants and `NSStatusBar::statusItemWithLength`.
+# `NSGraphics`/`NSGraphicsContext` are needed to redraw application icons into a
+# small bitmap before PNG-encoding them (see `platform::macos::apps`).
 objc2-app-kit = { version = "0.3.2", default-features = false, features = [
     "std",
     "libc",
     "objc2-core-foundation",
+    "NSApplication",
     "NSRunningApplication",
+    "NSGraphics",
+    "NSGraphicsContext",
     "NSResponder",
     "NSView",
     "NSViewController",
@@ -81,4 +86,31 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
 base64 = "0.22.1"
 
 [target.'cfg(target_os="windows")'.dependencies]
-windows = { version = "0.101.0", features = ["Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_Foundation", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_System_Threading", "Win32_Devices_FunctionDiscovery", "Win32_UI_Shell_PropertiesSystem"] }
+windows = { version = "0.101.0", features = [
+    "Win32_Media_Audio",
+    "Win32_Media_Audio_Endpoints",
+    "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Variant",
+    "Win32_System_Threading",
+    # `CreateToolhelp32Snapshot` / `Process32FirstW` / `Process32NextW` expose the
+    # parent process id used to fold a helper into the application it belongs to.
+    "Win32_System_Diagnostics_ToolHelp",
+    # `GetApplicationUserModelId` and `GetPackageFamilyName` expose the verified
+    # application identity of a process (unpackaged AUMID and MSIX/UWP package
+    # family name), so a logical application is keyed by identity instead of by
+    # process name.
+    "Win32_Storage_Packaging_Appx",
+    "Win32_Devices_FunctionDiscovery",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_FileSystem",
+] }
+# Encodes the icon extracted from a Windows executable (via GDI) as a PNG for
+# the per-application `icon` field.
+png = "0.18"
+# App icons are handed to the webview as `data:image/png;base64,...` URIs.
+base64 = "0.22.1"

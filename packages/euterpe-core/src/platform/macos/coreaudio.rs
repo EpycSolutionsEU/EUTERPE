@@ -575,6 +575,49 @@ pub fn service_restarted_selector() -> u32 {
     kAudioHardwareServiceProperty_ServiceRestarted
 }
 
+/// The pid of the process *responsible* for `pid`, i.e. the application whose
+/// helper or child it is.
+///
+/// This is the signal that binds a WebKit "Safari Graphics and Media" GPU helper
+/// to Safari even though the helper has been re-parented to `launchd` (ppid 1)
+/// and reports its own bundle id. The symbol lives in `libsystem` and is resolved
+/// dynamically so EUTERPE never links against a private framework; when it is
+/// absent (older systems) `None` is returned and the caller falls back to the
+/// remaining identity evidence.
+pub fn responsible_pid(pid: u32) -> Option<u32> {
+    use std::sync::OnceLock;
+
+    type ResponsibilityFn = unsafe extern "C" fn(libc::pid_t) -> libc::pid_t;
+
+    static SYMBOL: OnceLock<Option<ResponsibilityFn>> = OnceLock::new();
+    let symbol = SYMBOL.get_or_init(|| {
+        // SAFETY: `RTLD_DEFAULT` resolves against the already loaded images; a
+        // null return only means the symbol is not present.
+        let ptr = unsafe {
+            libc::dlsym(
+                libc::RTLD_DEFAULT,
+                b"responsibility_get_pid_responsible_for_pid\0".as_ptr() as *const c_char,
+            )
+        };
+        if ptr.is_null() {
+            None
+        } else {
+            // SAFETY: the symbol's ABI is `pid_t(pid_t)`, verified against
+            // libsystem's `responsibility.h`.
+            Some(unsafe { std::mem::transmute::<*mut c_void, ResponsibilityFn>(ptr) })
+        }
+    });
+    let resolve = (*symbol)?;
+    // SAFETY: a `pid_t` is passed and a `pid_t` returned. A non-positive result
+    // means "no distinct owner" (the process is its own responsible pid).
+    let owner = unsafe { resolve(pid as libc::pid_t) };
+    if owner > 0 {
+        Some(owner as u32)
+    } else {
+        None
+    }
+}
+
 // --- Process Taps (macOS 14.2+) ---------------------------------------------
 
 /// `kAudioTapPropertyUID`: the CFString UID of a created Tap.
