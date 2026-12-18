@@ -10,6 +10,20 @@ import { ContentSurface, EmptyState, ErrorNote, EuterpeButton, EuterpeInput, Sta
 import { api } from "../lib/api";
 import { useAction, useLoader } from "../lib/hooks";
 import { useI18n } from "../lib/i18n";
+import type { DiscoveredPeer } from "../lib/types";
+
+/** The `host:port` a connect attempt should target for a discovered peer. */
+function peerTarget(item: DiscoveredPeer): string {
+  if (!item.address) return item.host;
+  // IPv6 literals must be bracketed before the port is appended.
+  const host = item.address.includes(":") ? `[${item.address}]` : item.address;
+  return `${host}:${item.port}`;
+}
+
+/** A readable label for a discovered peer. */
+function peerLabel(item: DiscoveredPeer): string {
+  return item.device_name ?? item.device_id ?? item.host;
+}
 
 export default function RemoteDevicesSection() {
   const { t } = useI18n();
@@ -139,12 +153,12 @@ export default function RemoteDevicesSection() {
         ) : (
           <ul className="divide-y divide-surface-line">
             {peerList.map((item) => {
-              const target = item.address ? `${item.address}:${item.port}` : item.host;
+              const target = peerTarget(item);
               return (
                 <li key={item.instance} className="flex items-center justify-between gap-3 py-2">
                   <div className="min-w-0">
                     <div className="truncate text-xs font-medium text-content">
-                      {item.device_id ?? item.host}
+                      {peerLabel(item)}
                     </div>
                     <div className="font-mono text-[11px] text-content-muted">
                       {target} · {item.platform ?? t("remoteDevices.unknown")} · v{item.app_version ?? "?"}

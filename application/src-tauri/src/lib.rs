@@ -8,6 +8,9 @@
 mod cloud;
 mod commands;
 mod state;
+// The Windows menu bar equivalent: a system-tray icon plus a popup window.
+#[cfg(target_os = "windows")]
+mod tray;
 
 use std::sync::Arc;
 
@@ -60,6 +63,14 @@ pub fn run() {
                 tracing::warn!("could not install the menu bar mixer: {err}");
             }
 
+            // Windows equivalent of the menu bar mixer: a system-tray icon
+            // whose left click opens the compact mixer popup. Not fatal either:
+            // the local audio controls keep working without the tray icon.
+            #[cfg(target_os = "windows")]
+            if let Err(err) = tray::install(app.handle()) {
+                tracing::warn!("could not install the tray mixer: {err}");
+            }
+
             // Make this machine discoverable as soon as the app is running. A
             // failure here is not fatal: local mixing keeps working.
             let handle = app.handle().clone();
@@ -72,17 +83,21 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // On macOS the mixer lives in the menu bar, so closing the main
-            // window must not quit the application: hiding it keeps the audio
-            // host and the status item alive. The window is brought back from
-            // the Dock icon (see the run-event handler below). On other
-            // platforms there is no menu bar mixer, so closing quits normally.
-            #[cfg(target_os = "macos")]
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_close();
-                let _ = window.hide();
+            // The mixer also lives outside the main window on both desktop
+            // platforms: in the macOS menu bar and in the Windows system tray.
+            // Closing the main window must therefore not quit the application —
+            // hiding it keeps the audio host and the always-available mixer
+            // alive. macOS brings the window back from the Dock icon, Windows
+            // from the tray menu. Elsewhere there is no such surface, so
+            // closing the window quits normally.
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
+            if window.label() == "main" {
+                if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
             }
-            #[cfg(not(target_os = "macos"))]
+            #[cfg(not(any(target_os = "macos", target_os = "windows")))]
             let _ = (window, event);
         })
         .invoke_handler(tauri::generate_handler![

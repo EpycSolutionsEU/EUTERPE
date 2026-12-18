@@ -69,7 +69,7 @@ pub fn get_capabilities(state: State<'_, AppState>) -> Capabilities {
 /// exactly which situation applies — not installed, install available,
 /// installing, installed and available, installed but disabled, or faulty — so
 /// the interface never shows a device that is not actually installed.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_virtual_device(state: State<'_, AppState>) -> VirtualDeviceStatus {
     state.host.virtual_device()
 }
@@ -78,28 +78,36 @@ pub fn get_virtual_device(state: State<'_, AppState>) -> VirtualDeviceStatus {
 // Local audio
 // ---------------------------------------------------------------------------
 
+// Every command below calls into the operating system's audio stack: the
+// CoreAudio HAL, AppKit icon rendering (macOS) or WASAPI session enumeration
+// (Windows). Those calls block, and on a cold cache (the first snapshot of a
+// session, before application icons are rendered) they can take seconds. Tauri
+// runs a synchronous command inline on the UI thread, so a blocking command
+// freezes the window; `(async)` dispatches the work to the runtime's thread
+// pool instead and leaves the UI thread free to paint.
+
 /// A full snapshot of this machine's audio state.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_snapshot(state: State<'_, AppState>) -> Result<AudioSnapshot, String> {
     state.host.snapshot().map_err(err_str)
 }
 
 /// Re-enumerate devices/processes and return a fresh snapshot.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn refresh_snapshot(state: State<'_, AppState>) -> Result<AudioSnapshot, String> {
     state.host.refresh().map_err(err_str)?;
     state.host.snapshot().map_err(err_str)
 }
 
 /// The mixer channel list, rebuilt from live host state.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_channels(state: State<'_, AppState>) -> Result<Vec<MixerChannel>, String> {
     state.host.refresh().map_err(err_str)
 }
 
 /// A live level reading for an endpoint, with a status that explains when no
 /// level can be produced (unsupported, unavailable, permission or error).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_meter(
     state: State<'_, AppState>,
     device_id: String,
@@ -109,7 +117,7 @@ pub fn get_meter(
 }
 
 /// A live level reading for any mixer source (system mix, application or endpoint).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_channel_meter(
     state: State<'_, AppState>,
     source: ChannelId,
@@ -427,6 +435,27 @@ pub fn delete_profile(state: State<'_, AppState>, name: String) -> Result<Vec<Pr
 // Hosting (exposing this machine) and discovery
 // ---------------------------------------------------------------------------
 
+/// The LAN address that other devices should use to reach this host.
+///
+/// The control server deliberately binds `0.0.0.0` so it accepts connections on
+/// every interface, but `0.0.0.0` is a wildcard, not a reachable endpoint: it
+/// must never be shown to the user or handed to a peer as a connection target.
+/// This resolves the machine's outbound IPv4 address through the routing table
+/// (a connected UDP socket never sends a packet) and falls back to loopback when
+/// no network interface is available.
+fn reachable_address(port: u16) -> String {
+    match std::net::UdpSocket::bind("0.0.0.0:0")
+        .and_then(|socket| {
+            socket.connect("1.1.1.1:80")?;
+            socket.local_addr()
+        })
+        .map(|addr| addr.ip())
+    {
+        Ok(ip) if !ip.is_loopback() && !ip.is_unspecified() => format!("{ip}:{port}"),
+        _ => format!("127.0.0.1:{port}"),
+    }
+}
+
 fn hosting_status(state: &AppState) -> HostingStatus {
     let hosting = state.hosting.lock();
     let peers = hosting
@@ -476,10 +505,9 @@ pub async fn start_hosting(state: State<'_, AppState>) -> Result<HostingStatus, 
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", config.control_port))
         .await
         .map_err(|e| format!("cannot bind control port {}: {e}", config.control_port))?;
-    let address = listener
-        .local_addr()
-        .map(|addr| addr.to_string())
-        .unwrap_or_else(|_| format!("0.0.0.0:{}", config.control_port));
+    // Bind on every interface, but report the LAN address a peer can actually
+    // reach, never the `0.0.0.0` wildcard.
+    let address = reachable_address(config.control_port);
 
     let serve_host = host.clone();
     let task = tokio::spawn(async move {

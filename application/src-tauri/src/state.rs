@@ -121,7 +121,8 @@ impl AppState {
 pub struct HostingStatus {
     /// Whether the control plane is listening.
     pub enabled: bool,
-    /// The bound address, e.g. `0.0.0.0:47810`.
+    /// The reachable LAN address, e.g. `192.168.1.20:47810`. Never the
+    /// `0.0.0.0` wildcard the listener actually binds.
     pub address: Option<String>,
     /// Peers found on the LAN.
     pub peers: Vec<euterpe_core::net::DiscoveredPeer>,

@@ -6,11 +6,23 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import { isTauriRuntime } from "./lib/api";
 import { I18nProvider } from "./lib/i18n";
+import TrayPanel from "./sections/TrayPanel";
 import "./styles.css";
 
 const container = document.getElementById("root");
 if (!container) {
   throw new Error("EUTERPE: #root container is missing from index.html");
+}
+
+/**
+ * Whether this webview is the Windows tray mixer popup.
+ *
+ * The tray window opens the same `index.html` with `?surface=tray` (see
+ * `src-tauri/src/tray.rs`), so it renders the compact mixer instead of the
+ * full application shell.
+ */
+function isTraySurface(): boolean {
+  return new URLSearchParams(window.location.search).get("surface") === "tray";
 }
 
 /**
@@ -42,6 +54,8 @@ function OutsideShell() {
 
 createRoot(container).render(
   <StrictMode>
-    <I18nProvider>{isTauriRuntime() ? <App /> : <OutsideShell />}</I18nProvider>
+    <I18nProvider>
+      {isTraySurface() ? <TrayPanel /> : isTauriRuntime() ? <App /> : <OutsideShell />}
+    </I18nProvider>
   </StrictMode>,
 );

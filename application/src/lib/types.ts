@@ -68,6 +68,18 @@ export interface AudioProcess {
   kind: ProcessKind;
   executable: string | null;
   icon: string | null;
+  /** Platform this source was discovered on (`macos` | `windows` | `linux` | `unknown`). */
+  platform: string;
+  /**
+   * Verified native application identity the grouping was based on: a macOS
+   * bundle id, a Windows `AppUserModelID`/package family name or a Linux desktop
+   * application id. `null` when the application exposes none.
+   */
+  native_app_id: string | null;
+  /** Every operating-system process currently folded into this application. */
+  process_ids: number[];
+  /** Every operating-system audio session folded into this application. */
+  session_ids: string[];
 }
 
 export interface MeterLevel {
@@ -199,6 +211,7 @@ export interface DiagnosticsReport {
 export interface DiscoveredPeer {
   instance: string;
   device_id: string | null;
+  device_name: string | null;
   platform: string | null;
   app_version: string | null;
   host: string;

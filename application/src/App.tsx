@@ -30,7 +30,7 @@ import {
   NavigationItem,
 } from "./components/euterpe";
 import { api } from "./lib/api";
-import { useLoader } from "./lib/hooks";
+import { useLoader, useTheme } from "./lib/hooks";
 import { LANGS, useI18n } from "./lib/i18n";
 import { useUpdater } from "./lib/updater";
 import DiagnosticsSection from "./sections/DiagnosticsSection";
@@ -129,14 +129,6 @@ function LanguageSwitch() {
   );
 }
 
-/** Apply the persisted theme preference to the document root. */
-function useTheme(dark: boolean | null) {
-  useEffect(() => {
-    if (dark == null) return;
-    document.documentElement.classList.toggle("dark", dark);
-  }, [dark]);
-}
-
 export default function App() {
   const [active, setActive] = useState<SectionId>("overview");
   const info = useLoader(api.appInfo);
@@ -163,7 +155,7 @@ export default function App() {
   return (
     <div className="flex h-full flex-col">
       <AppTopbar
-        className={isMac ? "pl-[78px]" : "sm:pl-4"}
+        className={isMac ? "pl-19.5" : "sm:pl-4"}
         brand={
           <>
             <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-accent/15 text-accent">

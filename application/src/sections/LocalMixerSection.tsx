@@ -3,15 +3,17 @@
  *
  * Sources are grouped so the view stays readable: SYSTEM (default input/output
  * and the system mix), APPLICATIONS, VIRTUAL DEVICES and EXTERNAL DEVICES.
- * Background helpers, GPU/WebKit/XPC services and daemons are never listed —
- * they are not something a user mixes.
+ * Background helpers, GPU/WebKit/XPC services and daemons are hidden by default
+ * — they are not something a user mixes — but the `show_helpers` setting brings
+ * them back, because hiding them unconditionally made the switch a lie.
  *
  * Faders, mute and solo are mixer-level and always available. The OS volume row
  * is only shown when the backend can actually read and write that value. Live
- * meters carry the backend's own status, so a source that cannot be metered is
- * labelled (unsupported / unavailable / permission / error) instead of being
- * drawn as silence. Bundle id, pid and device ids are kept in a secondary
- * detail view; the strip itself shows only a readable name.
+ * meters carry the backend's own status: "not supported" is reserved for a
+ * source this backend genuinely cannot meter, while a source that is simply not
+ * producing audio right now reads as "no signal" instead of "not supported".
+ * Bundle id, pid and device ids are kept in a secondary detail view; the strip
+ * itself shows only a readable name.
  */
 
 import { SlidersHorizontal } from "lucide-react";
@@ -23,195 +25,43 @@ import {
   EmptyState,
   ErrorNote,
   StatusBadge,
-  type MeterStatus,
-  type StatusTone,
 } from "../components/euterpe";
 import { api } from "../lib/api";
 import { channelKey, channelKindKey, formatPercent } from "../lib/format";
 import { useAction, useAudioChangeListener, useLoader, useMeterPoll, useMirrored } from "../lib/hooks";
 import { useI18n } from "../lib/i18n";
+import {
+  GROUP_ORDER,
+  canMuteOf,
+  formatGain,
+  groupKeyOf,
+  groupOf,
+  iconFallbackOf,
+  isSystemDefaultDevice,
+  meterStatusOf,
+  meterable,
+  osVolumeOf,
+  setChannelVolume,
+  sortRank,
+  statusKeyOf,
+  statusToneOf,
+  type GroupKey,
+} from "../lib/mixer";
 import type {
   AudioSnapshot,
   Capabilities,
   ChannelCommand,
-  ChannelId,
   MeterReading,
   MixerChannel,
 } from "../lib/types";
-
-/** The four groups a local channel can belong to, in display order. */
-type GroupKey = "system" | "applications" | "virtual" | "external";
-const GROUP_ORDER: GroupKey[] = ["system", "applications", "virtual", "external"];
-
-/** Resolve the OS volume that backs a channel, when one exists. */
-function osVolumeOf(id: ChannelId, snap: AudioSnapshot | null): number | null {
-  if (!snap) return null;
-  switch (id.origin) {
-    case "local_system":
-      return snap.master_volume;
-    case "local_device": {
-      const device = snap.devices.find(
-        (d) => d.id === id.ref_id.id && d.direction === id.ref_id.direction,
-      );
-      return device?.volume ?? null;
-    }
-    case "local_application": {
-      const process = snap.processes.find((p) => p.id === id.ref_id);
-      return process?.volume ?? null;
-    }
-    case "remote_incoming":
-    case "remote_outgoing":
-      return null;
-  }
-}
-
-/** True when the backend advertises that it can capture a level for this channel. */
-function meterable(channel: MixerChannel, capabilities: Capabilities | null): boolean {
-  if (!capabilities) return false;
-  switch (channel.id.origin) {
-    case "local_system":
-      return capabilities.output_metering;
-    case "local_device":
-      return channel.id.ref_id.direction === "input"
-        ? capabilities.input_metering
-        : capabilities.output_metering;
-    case "local_application":
-      return capabilities.output_metering;
-    case "remote_incoming":
-    case "remote_outgoing":
-      return false;
-  }
-}
-
-/** True when this channel is the host's current system default endpoint. */
-function isSystemDefaultDevice(channel: MixerChannel, snap: AudioSnapshot | null): boolean {
-  if (!snap || channel.id.origin !== "local_device") return false;
-  const ref = channel.id.ref_id;
-  return ref.direction === "input"
-    ? snap.default_input === ref.id
-    : snap.default_output === ref.id;
-}
-
-/** The group a channel belongs to. */
-function groupOf(channel: MixerChannel, snap: AudioSnapshot | null): GroupKey {
-  switch (channel.id.origin) {
-    case "local_system":
-      return "system";
-    case "local_application":
-      return "applications";
-    case "local_device": {
-      if (isSystemDefaultDevice(channel, snap)) return "system";
-      const ref = channel.id.ref_id;
-      const device = snap?.devices.find((d) => d.id === ref.id && d.direction === ref.direction);
-      return device?.is_virtual ? "virtual" : "external";
-    }
-    default:
-      return "external";
-  }
-}
-
-/** Stable sort key within a group: system mix, then input, then output, then apps. */
-function sortRank(channel: MixerChannel): number {
-  switch (channel.id.origin) {
-    case "local_system":
-      return 0;
-    case "local_device":
-      return channel.id.ref_id.direction === "input" ? 1 : 2;
-    default:
-      return 3;
-  }
-}
-
-/** Map a backend reading (or its absence) to the meter component's state. */
-function meterStatusOf(reading: MeterReading | undefined, meterable: boolean): MeterStatus {
-  if (!meterable) return "unsupported";
-  if (!reading) return "unavailable";
-  switch (reading.status) {
-    case "ok": {
-      const level = reading.level;
-      return level && (level.peak > 0.0001 || level.rms > 0.0001) ? "active" : "idle";
-    }
-    case "no_permission":
-      return "no_permission";
-    case "unsupported":
-      return "unsupported";
-    case "error":
-      return "error";
-    case "unavailable":
-      return "unavailable";
-  }
-}
-
-/** Tone for the status indicator that explains the meter state. */
-function statusToneOf(status: MeterStatus): StatusTone {
-  switch (status) {
-    case "active":
-      return "good";
-    case "idle":
-      return "neutral";
-    case "error":
-      return "bad";
-    default:
-      return "warn";
-  }
-}
-
-/** Translation key for a meter status label. */
-function statusKeyOf(status: MeterStatus): string {
-  switch (status) {
-    case "active":
-      return "localMixer.statusActive";
-    case "idle":
-      return "localMixer.statusIdle";
-    case "unsupported":
-      return "localMixer.statusUnsupported";
-    case "no_permission":
-      return "localMixer.statusNoPermission";
-    case "unavailable":
-      return "localMixer.statusUnavailable";
-    case "error":
-      return "localMixer.statusError";
-  }
-}
-
-/** Short text for the icon slot when no application icon is available. */
-function iconFallbackOf(channel: MixerChannel, group: GroupKey): string {
-  switch (channel.id.origin) {
-    case "local_system":
-      return "SYS";
-    case "local_application":
-      return "APP";
-    default:
-      return group === "virtual" ? "VIR" : "DEV";
-  }
-}
-
-/** Translation key for a group header. */
-function groupKeyOf(group: GroupKey): string {
-  switch (group) {
-    case "system":
-      return "localMixer.groupSystem";
-    case "applications":
-      return "localMixer.groupApplications";
-    case "virtual":
-      return "localMixer.groupVirtualDevices";
-    case "external":
-      return "localMixer.groupExternalDevices";
-  }
-}
-
-/** `-12.0 dB`, or `-∞ dB` at the fader floor. */
-function formatGain(value: number): string {
-  if (value <= -60) return "-∞ dB";
-  return `${value > 0 ? "+" : ""}${value.toFixed(1)} dB`;
-}
 
 function Strip({
   channel,
   group,
   osVolume,
   reading,
-  supported,
+  meterCapable,
+  monitored,
   canMute,
   snapshot,
   onCommand,
@@ -221,7 +71,8 @@ function Strip({
   group: GroupKey;
   osVolume: number | null;
   reading: MeterReading | undefined;
-  supported: boolean;
+  meterCapable: boolean;
+  monitored: boolean;
   canMute: boolean;
   snapshot: AudioSnapshot | null;
   onCommand: (command: ChannelCommand) => void;
@@ -231,7 +82,7 @@ function Strip({
   const [gain, setGain] = useMirrored(channel.gain_db, 0);
   const [volume, setVolume] = useMirrored(osVolume, 0);
 
-  const meterStatus = meterStatusOf(reading, supported);
+  const meterStatus = meterStatusOf(reading, meterCapable, monitored);
   const level = reading?.level ?? null;
   const systemDefault = isSystemDefaultDevice(channel, snapshot);
 
@@ -256,12 +107,30 @@ function Strip({
   if (channel.id.origin === "local_application") {
     const processId = channel.id.ref_id;
     const process = snapshot?.processes.find((p) => p.id === processId);
-    if (process?.bundle_id) detail.push({ label: t("localMixer.detailBundle"), value: process.bundle_id });
-    if (process?.pid != null) {
-      detail.push({ label: t("localMixer.detailProcess"), value: String(process.pid) });
-    }
-    if (process?.executable) {
-      detail.push({ label: t("localMixer.detailExecutable"), value: process.executable });
+    if (process) {
+      detail.push({ label: t("localMixer.detailPlatform"), value: process.platform });
+      if (process.native_app_id) {
+        detail.push({ label: t("localMixer.detailNativeId"), value: process.native_app_id });
+      }
+      // The application entry folds every underlying process; list them all so
+      // the detail view shows what the single strip actually represents.
+      if (process.process_ids.length > 0) {
+        detail.push({
+          label: t("localMixer.detailProcesses"),
+          value: process.process_ids.join(", "),
+        });
+      } else if (process.pid != null) {
+        detail.push({ label: t("localMixer.detailProcess"), value: String(process.pid) });
+      }
+      if (process.session_ids.length > 0) {
+        detail.push({
+          label: t("localMixer.detailSessions"),
+          value: String(process.session_ids.length),
+        });
+      }
+      if (process.executable) {
+        detail.push({ label: t("localMixer.detailExecutable"), value: process.executable });
+      }
     }
   } else if (channel.id.origin === "local_device") {
     detail.push({ label: t("localMixer.detailDeviceId"), value: channel.id.ref_id.id });
@@ -311,6 +180,7 @@ export default function LocalMixerSection() {
   const { t } = useI18n();
   const channels = useLoader(api.channels, 1500);
   const snapshot = useLoader(api.refreshSnapshot, 6000);
+  const config = useLoader(api.config);
   const action = useAction(channels.reload);
 
   // Re-read the OS volume backing every channel when the system reports a
@@ -322,10 +192,14 @@ export default function LocalMixerSection() {
 
   const list = channels.data ?? [];
   const capabilities: Capabilities | null = snapshot.data?.capabilities ?? null;
+  const showHelpers = config.data?.show_helpers ?? false;
 
-  // Only relevant sources: helpers, GPU/WebKit/XPC services and daemons are
-  // filtered out for good — they are never a user's mixing source.
-  const visible = useMemo(() => list.filter((channel) => channel.kind !== "helper"), [list]);
+  // Background helpers, GPU/WebKit/XPC services and daemons are hidden by
+  // default, but the `show_helpers` setting reveals them.
+  const visible = useMemo(
+    () => list.filter((channel) => showHelpers || channel.kind !== "helper"),
+    [list, showHelpers],
+  );
 
   // Applications currently producing audio, so the tap-based meter engine is
   // only asked to monitor sources that can actually show a level.
@@ -383,33 +257,7 @@ export default function LocalMixerSection() {
   };
 
   const runVolume = (channel: MixerChannel, volume: number) => {
-    void action.run(() => {
-      switch (channel.id.origin) {
-        case "local_system":
-          return api.setMasterVolume(volume);
-        case "local_device": {
-          const ref = channel.id.ref_id;
-          return api.setDeviceVolume(ref.id, ref.direction, volume);
-        }
-        case "local_application":
-          return api.setProcessVolume(channel.id.ref_id, volume);
-        default:
-          return Promise.resolve();
-      }
-    });
-  };
-
-  const canMuteOf = (channel: MixerChannel): boolean => {
-    switch (channel.id.origin) {
-      case "local_device":
-        return capabilities?.device_mute ?? false;
-      case "local_application":
-        return capabilities?.per_process_mute ?? false;
-      case "local_system":
-        return capabilities?.master_volume ?? false;
-      default:
-        return true;
-    }
+    void action.run(() => setChannelVolume(channel, volume));
   };
 
   return (
@@ -458,8 +306,9 @@ export default function LocalMixerSection() {
                           group={group}
                           osVolume={osVolumeOf(channel.id, snapshot.data)}
                           reading={readings[key]}
-                          supported={supportedIds.has(key)}
-                          canMute={canMuteOf(channel)}
+                          meterCapable={meterable(channel, capabilities)}
+                          monitored={supportedIds.has(key)}
+                          canMute={canMuteOf(channel, capabilities)}
                           snapshot={snapshot.data}
                           onCommand={(command) => runCommand(channel, command)}
                           onVolume={(volume) => runVolume(channel, volume)}

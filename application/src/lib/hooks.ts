@@ -18,6 +18,19 @@ export interface LoaderState<T> {
 }
 
 /**
+ * Apply the persisted theme preference to the document root.
+ *
+ * Shared by the main window and the Windows tray popup: both are separate
+ * webviews, so each has to put the `dark` class on its own `<html>`.
+ */
+export function useTheme(dark: boolean | null): void {
+  useEffect(() => {
+    if (dark == null) return;
+    document.documentElement.classList.toggle("dark", dark);
+  }, [dark]);
+}
+
+/**
  * Run an async loader on mount and, when `intervalMs` is set, on a timer.
  *
  * `load` is captured through a ref so callers can pass an inline closure
