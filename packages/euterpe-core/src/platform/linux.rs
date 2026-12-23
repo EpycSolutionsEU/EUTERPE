@@ -48,7 +48,7 @@ use std::sync::OnceLock;
 
 use parking_lot::Mutex;
 
-use crate::audio::backend::{AudioBackend, checked_volume};
+use crate::audio::backend::{AudioBackend, MAX_BOOST, checked_process_volume, checked_volume};
 use crate::audio::grouping::{
     self, GroupingProfile, RecordClass, SourceRecord, to_audio_process,
 };
@@ -134,6 +134,8 @@ struct PulseNode {
     sample_rate: u32,
     /// True for a monitor source (the loopback of a sink).
     is_monitor: bool,
+    /// True for a wireless Bluetooth endpoint (`device.bus = "bluetooth"`).
+    is_bluetooth: bool,
 }
 
 /// Parse `pactl list sink-inputs` output.
@@ -217,10 +219,17 @@ fn parse_nodes(text: &str) -> Vec<PulseNode> {
         let Some(node) = current.as_mut() else {
             continue;
         };
-        // Everything after `Properties:` is opaque metadata; the fields above it
-        // are the ones the mixer renders.
+        // Properties are `key = value` lines. The fields above the block are the
+        // ones the mixer renders, but the bus hint decides whether an endpoint
+        // is a wireless Bluetooth device grouped under "Connected devices".
         if in_properties {
-            continue;
+            if let Some((key, value)) = trimmed.split_once(" = ") {
+                if key.trim() == "device.bus" && unquote(value.trim()).eq_ignore_ascii_case("bluetooth") {
+                    node.is_bluetooth = true;
+                }
+                continue;
+            }
+            in_properties = false;
         }
         let Some((key, value)) = trimmed.split_once(':') else {
             continue;
@@ -778,9 +787,15 @@ fn list_args(direction: Direction) -> &'static [&'static str] {
     }
 }
 
-/// Format a 0.0..=1.0 volume as the percentage `pactl` expects.
+/// Format a normalized volume as the percentage `pactl` expects.
+///
+/// The value is clamped to the mixer's boost ceiling rather than to 100%: a
+/// per-application volume may legitimately exceed unity, and `pactl` applies
+/// that as a real per-stream gain. Master and device volumes are already limited
+/// to 1.0 by [`checked_volume`], so they never reach the extended range.
 fn percent_argument(volume: f32) -> String {
-    format!("{}%", (volume * 100.0).round().clamp(0.0, 100.0) as i32)
+    let max = MAX_BOOST * 100.0;
+    format!("{}%", (volume * 100.0).round().clamp(0.0, max) as i32)
 }
 
 /// The default sink or source node, when the daemon reports one.
@@ -869,6 +884,7 @@ fn collect_devices() -> Result<Vec<AudioDevice>> {
                 direction,
                 is_default,
                 is_virtual: is_monitor,
+                is_bluetooth: node.is_bluetooth,
                 channels: node.channels,
                 sample_rate: node.sample_rate,
                 volume: node.volume_percent.map(|percent| percent / 100.0),
@@ -924,9 +940,22 @@ impl AudioBackend for LinuxBackend {
             device_mute: true,
             // `pactl set-default-sink` / `set-default-source` are first-class.
             default_device_switch: true,
+            // Bluetooth pairing and connection belong to the sound server and
+            // BlueZ; a wireless endpoint is not driven by EUTERPE on Linux.
+            wireless_connect: false,
             process_enumeration: true,
             per_process_volume: true,
             per_process_mute: true,
+            // `pactl set-sink-input-volume` accepts values above 100%, which the
+            // sound server applies as a real per-stream gain.
+            volume_boost: true,
+            // `pactl move-sink-input` moves one stream to another sink while it
+            // keeps playing, so per-application routing is real here.
+            per_process_routing: true,
+            // Raising another application's window depends on the desktop
+            // environment (X11/Wayland) this backend does not talk to, so the
+            // control stays hidden on Linux.
+            process_activation: false,
             // Neither pactl nor wpctl exposes a live peak value.
             input_metering: false,
             output_metering: false,
@@ -935,6 +964,8 @@ impl AudioBackend for LinuxBackend {
                 "Applications are identified through Flatpak/Snap identities and XDG desktop entries; process names are never used as identity.".into(),
                 "Live level metering is not offered, because pactl/wpctl expose no per-stream or per-endpoint peak value.".into(),
                 "Only playback streams (sink inputs) are listed as mixer sources.".into(),
+                "Per-application volume can exceed 100% (boost); the sound server applies it as a per-stream gain.".into(),
+                "A single application's stream can be moved to another output device while it keeps playing.".into(),
             ],
         }
     }
@@ -1055,7 +1086,7 @@ impl AudioBackend for LinuxBackend {
     }
 
     fn set_process_volume(&self, id: &str, volume: f32) -> Result<()> {
-        let volume = checked_volume(volume)?;
+        let volume = checked_process_volume(volume, true)?;
         refresh_sessions(&self.sessions)?;
         let argument = percent_argument(volume);
         let guard = self.sessions.lock();
@@ -1097,6 +1128,26 @@ impl AudioBackend for LinuxBackend {
         // The sound server offers no peak value through its CLI, so the honest
         // answer is that this host cannot meter — never a fabricated zero.
         Ok(MeterReading::status(MeterStatus::Unsupported))
+    }
+
+    fn set_process_route(&self, id: &str, device: &DeviceId) -> Result<()> {
+        refresh_sessions(&self.sessions)?;
+        let sink = device.as_str();
+        let guard = self.sessions.lock();
+        // `pactl move-sink-input` re-routes a stream while it keeps playing, so
+        // every stream folded into this application is moved to the target sink.
+        let mut applied = false;
+        for entry in guard.iter().filter(|entry| entry.app_id == id) {
+            let index = entry.sink_input.to_string();
+            if pactl(&["move-sink-input", &index, sink]).is_ok() {
+                applied = true;
+            }
+        }
+        if applied {
+            Ok(())
+        } else {
+            Err(EuterpeError::NotFound(format!("application {id}")))
+        }
     }
 }
 
@@ -1370,10 +1421,14 @@ Icon=firefox\n";
     }
 
     #[test]
-    fn percent_argument_clamps_and_rounds() {
+    fn percent_argument_scales_and_clamps_to_boost_ceiling() {
         assert_eq!(percent_argument(1.0), "100%");
         assert_eq!(percent_argument(0.345), "35%");
         assert_eq!(percent_argument(0.0), "0%");
+        // A boost above unity is passed through as a real gain ...
+        assert_eq!(percent_argument(2.5), "250%");
+        // ... and is clamped at the mixer's boost ceiling, not at 100%.
+        assert_eq!(percent_argument(10.0), "400%");
     }
 
     #[test]

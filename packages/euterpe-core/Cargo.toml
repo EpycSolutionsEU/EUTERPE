@@ -49,14 +49,11 @@ objc2 = "0.6.5"
 objc2-foundation = "0.3.2"
 objc2-core-audio = { version = "0.3.2", default-features = false, features = ["std", "AudioHardware", "objc2", "objc2-foundation"] }
 # Localised application names and app icons for the process list come from
-# AppKit (`NSRunningApplication`), not from the CoreAudio HAL. The menu bar
-# mixer (`platform::macos::menubar`) additionally builds real AppKit controls,
-# so the status bar, popover, slider, button and progress indicator classes are
-# enabled here as well. `NSResponder` and `objc2-core-foundation` are hard
-# requirements: the former gates every control and view initialiser, the latter
-# gates the status item length constants and `NSStatusBar::statusItemWithLength`.
-# `NSGraphics`/`NSGraphicsContext` are needed to redraw application icons into a
-# small bitmap before PNG-encoding them (see `platform::macos::apps`).
+# AppKit (`NSRunningApplication`), not from the CoreAudio HAL. Icons are redrawn
+# into a small bitmap before PNG-encoding, so the bitmap graphics classes are
+# enabled too. `NSApplicationActivationPolicy` gates the activation query.
+# `NSGraphics`/`NSGraphicsContext` are needed for that redraw (see
+# `platform::macos::apps`).
 objc2-app-kit = { version = "0.3.2", default-features = false, features = [
     "std",
     "libc",
@@ -65,22 +62,6 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
     "NSRunningApplication",
     "NSGraphics",
     "NSGraphicsContext",
-    "NSResponder",
-    "NSView",
-    "NSViewController",
-    "NSPopover",
-    "NSStatusBar",
-    "NSStatusItem",
-    "NSStatusBarButton",
-    "NSControl",
-    "NSCell",
-    "NSButton",
-    "NSButtonCell",
-    "NSSlider",
-    "NSSliderCell",
-    "NSTextField",
-    "NSImageView",
-    "NSProgressIndicator",
     "NSImage",
     "NSImageRep",
     "NSBitmapImageRep",

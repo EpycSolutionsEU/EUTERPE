@@ -63,6 +63,21 @@ pub const kAudioDevicePropertyDeviceIsRunningSomewhere: u32 = fourcc(b"gone");
 pub const kAudioDeviceTransportTypeVirtual: u32 = fourcc(b"virt");
 pub const kAudioDeviceTransportTypeAggregate: u32 = fourcc(b"aggr");
 
+/// Wireless Bluetooth audio endpoints: classic Bluetooth (`'blue'`) and
+/// Bluetooth Low Energy (`'blet'`). The mixer groups these under the
+/// "Connected devices" area.
+pub const kAudioDeviceTransportTypeBluetooth: u32 = fourcc(b"blue");
+pub const kAudioDeviceTransportTypeBluetoothLE: u32 = fourcc(b"blet");
+
+/// Apple Continuity capture endpoints. A connected iPhone or iPad exposes its
+/// microphone to macOS through Continuity rather than Bluetooth, so the HAL
+/// reports one of these transports instead of `'blue'`/`'blet'`:
+/// `'ccwd'` for a Continuity Capture device and `'ccwl'` for the wireless
+/// variant. The mixer treats both as wireless endpoints so they are listed
+/// with the Bluetooth devices under "Connected devices".
+pub const kAudioDeviceTransportTypeContinuityCapture: u32 = fourcc(b"ccwd");
+pub const kAudioDeviceTransportTypeContinuityCaptureWireless: u32 = fourcc(b"ccwl");
+
 // --- Process properties ------------------------------------------------------
 
 pub const kAudioProcessPropertyPID: u32 = fourcc(b"ppid");

@@ -15,9 +15,9 @@ use base64::Engine as _;
 use objc2::rc::autoreleasepool;
 use objc2::AnyThread as _;
 use objc2_app_kit::{
-    NSApplicationActivationPolicy, NSBitmapImageFileType, NSBitmapImageRep,
-    NSBitmapImageRepPropertyKey, NSCompositingOperation, NSDeviceRGBColorSpace, NSGraphicsContext,
-    NSRunningApplication,
+    NSApplicationActivationOptions, NSApplicationActivationPolicy, NSBitmapImageFileType,
+    NSBitmapImageRep, NSBitmapImageRepPropertyKey, NSCompositingOperation, NSDeviceRGBColorSpace,
+    NSGraphicsContext, NSRunningApplication,
 };
 use objc2_foundation::{NSDictionary, NSInteger, NSPoint, NSRect, NSSize, NSString};
 use parking_lot::Mutex;
@@ -87,6 +87,28 @@ pub fn meta_for_bundle(bundle_id: &str) -> Option<AppMeta> {
         let apps = NSRunningApplication::runningApplicationsWithBundleIdentifier(&identifier);
         let app = apps.firstObject()?;
         Some(from_app(&app))
+    })
+}
+
+/// Bring a running application to the foreground by process id.
+///
+/// Returns `false` when AppKit does not know the pid (most helper processes and
+/// daemons have no `NSRunningApplication` of their own) or when it declines the
+/// request, for example for a background-only agent. Activation is best effort:
+/// AppKit documents that it may be denied and never guarantees the application
+/// actually becomes active, so a `true` result means the request was accepted,
+/// not that the window is already front-most.
+pub fn activate(pid: u32) -> bool {
+    let _guard = APPKIT.lock();
+    autoreleasepool(|_| {
+        let Some(app) = NSRunningApplication::runningApplicationWithProcessIdentifier(pid as i32)
+        else {
+            return false;
+        };
+        // No activation options: `ActivateIgnoringOtherApps` is deprecated and a
+        // no-op on macOS 14+, where the system itself arbitrates which app may
+        // come forward. A plain request is the honest one to send.
+        app.activateWithOptions(NSApplicationActivationOptions(0))
     })
 }
 

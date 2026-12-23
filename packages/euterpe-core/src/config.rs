@@ -98,6 +98,59 @@ pub struct VirtualDeviceConfig {
     pub last_error: Option<String>,
 }
 
+/// Row density of the tray surface and the mixer list.
+///
+/// The three steps trade vertical space against how much of each application is
+/// visible at a glance; the choice is purely presentational and persisted so it
+/// survives a restart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RowDensity {
+    /// Tight rows; the most applications fit on screen.
+    Compact,
+    /// Balanced default.
+    #[default]
+    Comfortable,
+    /// Tall rows with generous spacing.
+    Spacious,
+}
+
+/// Persisted layout of the tray surface.
+///
+/// Pinning, hiding and reordering are user decisions about how the mixer is
+/// laid out. They are stored as opaque channel keys (the same key the interface
+/// derives from a [`ChannelId`]), so a channel that is not currently present is
+/// simply a no-op rather than an error.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct TrayConfig {
+    /// Density of the application rows.
+    #[serde(default)]
+    pub density: RowDensity,
+    /// Channel keys pinned to the top of the list.
+    #[serde(default)]
+    pub pinned: Vec<String>,
+    /// Channel keys hidden from the list.
+    #[serde(default)]
+    pub ignored: Vec<String>,
+    /// Explicit channel order, as channel keys. Keys absent from this list keep
+    /// their natural order after the listed ones.
+    #[serde(default)]
+    pub order: Vec<String>,
+}
+
+/// Persistent "lower other apps in the background" configuration: the master
+/// switch, the grace period, the application registry and the profiles.
+///
+/// The whole feature lives in [`crate::ducking`]; the configuration is only
+/// stored here so it persists in the same file as the rest of the local audio
+/// preferences. It stays a purely local feature and works without the backend.
+pub use crate::ducking::DuckingConfig;
+
+/// Default for binary preferences that are on until the user turns them off.
+fn default_true() -> bool {
+    true
+}
+
 /// A remote device the user has paired with, from the client's point of view.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TrustedPeer {
@@ -139,6 +192,11 @@ pub struct Config {
     /// Show background helper/daemon processes in the local mixer by default.
     #[serde(default)]
     pub show_helpers: bool,
+    /// Animate the tray surface: eased transitions on hover and state changes
+    /// plus a short entrance for rows that just appeared. On by default; turning
+    /// it off leaves the tray completely static.
+    #[serde(default = "default_true")]
+    pub tray_animations: bool,
     /// User-selected audio input endpoint (device uid), or `null` to follow the
     /// operating system's default input. EUTERPE only ever uses this as its own
     /// capture preference: it never changes the macOS default input and never
@@ -171,6 +229,14 @@ pub struct Config {
     /// it never depends on the central backend.
     #[serde(default)]
     pub virtual_device: VirtualDeviceConfig,
+    /// Layout of the tray surface: density, pinned, hidden and reordered
+    /// channels. Purely presentational and local.
+    #[serde(default)]
+    pub tray: TrayConfig,
+    /// "Lower other apps during calls": a purely local audio feature, so it
+    /// needs no backend and keeps working while the backend is unreachable.
+    #[serde(default)]
+    pub ducking: DuckingConfig,
 }
 
 impl Default for Config {
@@ -187,6 +253,7 @@ impl Default for Config {
             minimize_to_tray: true,
             error_reporting: false,
             show_helpers: false,
+            tray_animations: true,
             preferred_input_device: None,
             preferred_input_name: None,
             pairing: PairingState::default(),
@@ -195,6 +262,8 @@ impl Default for Config {
             cloud: CloudConfig::default(),
             analytics: AnalyticsConfig::default(),
             virtual_device: VirtualDeviceConfig::default(),
+            tray: TrayConfig::default(),
+            ducking: DuckingConfig::default(),
         }
     }
 }
@@ -250,7 +319,12 @@ impl ConfigStore {
     pub fn load(&self) -> Config {
         match std::fs::read_to_string(&self.path) {
             Ok(text) => match serde_json::from_str::<Config>(&text) {
-                Ok(config) => config,
+                Ok(mut config) => {
+                    // Bring a file written before ducking profiles existed into
+                    // the current shape.
+                    config.ducking.migrate_legacy();
+                    config
+                }
                 Err(err) => {
                     tracing::warn!("config at {} is invalid ({err}); using defaults", self.path.display());
                     Config::default()

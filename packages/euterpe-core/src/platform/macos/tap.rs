@@ -40,7 +40,7 @@ use objc2_core_audio::{CATapDescription, CATapMuteBehavior};
 use objc2_foundation::{NSArray, NSNumber, NSString};
 use parking_lot::Mutex;
 
-use crate::audio::backend::checked_volume;
+use crate::audio::backend::checked_process_volume;
 use crate::audio::types::MeterLevel;
 use crate::error::{EuterpeError, Result};
 
@@ -188,8 +188,11 @@ impl TapManager {
     }
 
     /// Apply a per-application volume, creating or upgrading the session.
+    ///
+    /// The render path applies an arbitrary gain, so a volume above unity is a
+    /// genuine boost, not a clamped no-op.
     pub fn set_volume(&self, key: &str, source: TapSource, volume: f32) -> Result<()> {
-        let volume = checked_volume(volume)?;
+        let volume = checked_process_volume(volume, true)?;
         let mut guard = self.sessions.lock();
         let clock = next_tick(&mut guard);
 
@@ -213,9 +216,9 @@ impl TapManager {
             return Ok(());
         }
 
-        if volume >= 1.0 {
-            // The default is full volume and unity gain, so there is nothing to
-            // render. Start the engine only when the process is attenuated.
+        if volume == 1.0 {
+            // The default is unity gain, so there is nothing to render. Start
+            // the engine only when the process is attenuated or boosted.
             return Ok(());
         }
         let session = create_session(key, source, Mode::Render, volume, false)?;
@@ -647,17 +650,17 @@ unsafe fn collect_channels(
     }
 }
 
-/// Peak and RMS across every channel of a capture.
+/// Peak and RMS across every channel of a capture, scaled by a gain.
 ///
 /// # Safety
 /// Every channel must reference valid, readable memory.
-unsafe fn measure(channels: &[ChannelRef]) -> MeterLevel {
+unsafe fn measure(channels: &[ChannelRef], gain: f32) -> MeterLevel {
     let mut peak = 0.0f32;
     let mut sum_sq = 0.0f64;
     let mut count = 0usize;
     for channel in channels {
         for frame in 0..channel.frames {
-            let sample = channel.read(frame);
+            let sample = channel.read(frame) * gain;
             let magnitude = sample.abs();
             if magnitude > peak {
                 peak = magnitude;
@@ -701,12 +704,20 @@ unsafe extern "C" fn device_io_proc(
         return 0;
     }
 
-    state.level.update(measure(&source[..source_len]));
+    // A render session multiplies the tapped audio by its gain, so the audible
+    // level is the tapped level scaled by that gain; a monitor session leaves
+    // the signal untouched. Measuring the scaled level keeps the meter in step
+    // with the fader (post-fader) instead of reporting the pre-gain source.
+    let gain = if state.render {
+        f32::from_bits(state.gain.load(Ordering::Relaxed))
+    } else {
+        1.0
+    };
+    state.level.update(measure(&source[..source_len], gain));
 
     if !state.render || output.is_null() {
         return 0;
     }
-    let gain = f32::from_bits(state.gain.load(Ordering::Relaxed));
 
     let output = &mut *output;
     let mut sink: [ChannelRef; MAX_CHANNELS] = [ChannelRef::EMPTY; MAX_CHANNELS];

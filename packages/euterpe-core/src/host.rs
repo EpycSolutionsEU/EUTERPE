@@ -18,9 +18,11 @@ use parking_lot::Mutex;
 use crate::audio::backend::AudioBackend;
 use crate::audio::mixer::{ChannelId, DeviceRef, MixerChannel};
 use crate::audio::types::{
-    AudioSnapshot, Capabilities, DeviceId, Direction, MeterLevel, ProcessKind, VirtualDeviceStatus,
+    AudioProcess, AudioSnapshot, Capabilities, DeviceId, Direction, MeterLevel, ProcessKind,
+    VirtualDeviceStatus,
 };
-use crate::config::{Config, ConfigStore, InstallTarget, VirtualDeviceConfig};
+use crate::config::{Config, ConfigStore, InstallTarget, TrayConfig, VirtualDeviceConfig};
+use crate::ducking::{now_ms, DuckingConfig, DuckingEngine, DuckingStatus};
 use crate::diagnostics::{Counter, Diagnostics, DiagnosticsReport};
 use crate::error::{EuterpeError, Result};
 use crate::net::pairing::PairingStore;
@@ -43,6 +45,10 @@ pub struct Host {
     pairing: PairingStore,
     diagnostics: Diagnostics,
     mixer: Mutex<HashMap<ChannelId, MixerChannel>>,
+    /// The single ducking state machine. It is the only component that lowers
+    /// volumes for the feature, so profiles can never act independently on the
+    /// same application.
+    ducking: Mutex<DuckingEngine>,
 }
 
 impl Host {
@@ -57,6 +63,7 @@ impl Host {
             pairing,
             diagnostics: Diagnostics::new(),
             mixer: Mutex::new(HashMap::new()),
+            ducking: Mutex::new(DuckingEngine::new()),
         }
     }
 
@@ -107,6 +114,37 @@ impl Host {
     /// Persisted virtual-device download/install state.
     pub fn virtual_device_config(&self) -> VirtualDeviceConfig {
         self.config.lock().virtual_device.clone()
+    }
+
+    /// Persisted tray layout (density, pinned, hidden and reordered channels).
+    pub fn tray_config(&self) -> TrayConfig {
+        self.config.lock().tray.clone()
+    }
+
+    /// Replace the tray layout and persist it.
+    pub fn set_tray_config(&self, tray: TrayConfig) -> Result<()> {
+        self.update_config(|config| config.tray = tray)
+    }
+
+    /// Persistent ducking configuration: the master switch, the grace period,
+    /// the application registry and the profiles.
+    pub fn ducking_config(&self) -> DuckingConfig {
+        self.config.lock().ducking.clone()
+    }
+
+    /// The engine's current ducking status, for the settings and tray UI.
+    pub fn ducking_status(&self) -> DuckingStatus {
+        let config = self.config.lock();
+        self.ducking.lock().status(&config.ducking)
+    }
+
+    /// Replace the ducking configuration and persist it.
+    ///
+    /// Turning the master switch off takes effect on the next [`Host::refresh`],
+    /// which restores every application the engine had lowered; the profiles and
+    /// the registry stay exactly as they are.
+    pub fn set_ducking_config(&self, ducking: DuckingConfig) -> Result<()> {
+        self.update_config(|config| config.ducking = ducking)
     }
 
     /// Record the release version of the driver archive now stored on disk.
@@ -234,7 +272,53 @@ impl Host {
     pub fn refresh(&self) -> Result<Vec<MixerChannel>> {
         self.backend.refresh()?;
         let snapshot = self.snapshot()?;
+        self.apply_ducking(&snapshot);
         Ok(self.sync_mixer(&snapshot))
+    }
+
+    /// Run one ducking decision cycle and write the resulting volumes.
+    ///
+    /// The decision itself lives in [`DuckingEngine`], a pure state machine, so
+    /// it can be tested without an audio backend; this method only gathers the
+    /// current loudness, writes the outcome through the backend and keeps the
+    /// engine's state.
+    fn apply_ducking(&self, snapshot: &AudioSnapshot) {
+        let config = self.ducking_config();
+        let levels = self.meter_levels(&snapshot.processes);
+        let mut engine = self.ducking.lock();
+        let writes = engine.step(&config, &snapshot.processes, &levels, now_ms());
+        for (id, volume) in writes {
+            // A failure is not fatal: the application simply stays where it is
+            // and is retried on the next refresh.
+            let _ = self.backend.set_process_volume(&id, volume);
+        }
+    }
+
+    /// Measured peak level per application, used to rank triggers by how loud
+    /// they actually are.
+    ///
+    /// An empty map is fine and expected on a platform without live metering
+    /// (Linux): the engine then falls back to the volume it can read, so
+    /// trigger selection still works.
+    fn meter_levels(&self, processes: &[AudioProcess]) -> HashMap<String, f32> {
+        let sources: Vec<ChannelId> = processes
+            .iter()
+            .filter(|process| process.is_outputting)
+            .map(|process| ChannelId::LocalApplication(process.id.clone()))
+            .collect();
+        if sources.is_empty() {
+            return HashMap::new();
+        }
+        let Ok(readings) = self.backend.meter_many(&sources) else {
+            return HashMap::new();
+        };
+        let mut levels = HashMap::new();
+        for (source, reading) in sources.iter().zip(readings) {
+            if let (ChannelId::LocalApplication(id), Some(level)) = (source, reading.level) {
+                levels.insert(id.clone(), level.peak);
+            }
+        }
+        levels
     }
 
     /// The current mixer channels, in stable display order.
@@ -374,6 +458,24 @@ impl Host {
     pub fn set_process_mute(&self, id: &str, muted: bool) -> Result<()> {
         let channel = ChannelId::LocalApplication(id.to_string());
         self.apply_channel_command(&channel, &ChannelCommand::SetMute { muted })
+    }
+
+    /// Route a single application's output to a chosen output endpoint.
+    ///
+    /// Delegates straight to the backend: only a backend that advertises
+    /// [`Capabilities::per_process_routing`] implements it, so a host without
+    /// that capability returns an honest unsupported error.
+    pub fn set_process_route(&self, id: &str, device: &DeviceId) -> Result<()> {
+        self.finish_backend_result(self.backend.set_process_route(id, device))
+    }
+
+    /// Bring an application's window to the foreground.
+    ///
+    /// Delegates straight to the backend: only a backend that advertises
+    /// [`Capabilities::process_activation`] implements it, so a host without
+    /// that capability returns an honest unsupported error.
+    pub fn activate_process(&self, id: &str) -> Result<()> {
+        self.finish_backend_result(self.backend.activate_process(id))
     }
 
     /// Switch the system default endpoint for a direction.

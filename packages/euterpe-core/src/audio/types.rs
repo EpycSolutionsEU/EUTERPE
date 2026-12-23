@@ -88,6 +88,10 @@ pub struct AudioDevice {
     pub is_default: bool,
     /// True for virtual/driver-backed endpoints (e.g. loopback, VB-Cable).
     pub is_virtual: bool,
+    /// True for wireless Bluetooth audio endpoints (headsets, speakers,
+    /// AirPods). The mixer groups these under "Connected devices" instead of
+    /// the regular external device list.
+    pub is_bluetooth: bool,
     /// Number of channels advertised by the device.
     pub channels: u16,
     /// Nominal sample rate in Hz.
@@ -311,12 +315,37 @@ pub struct Capabilities {
     pub device_mute: bool,
     /// Can switch the system default input/output device.
     pub default_device_switch: bool,
+    /// Can actively connect a wireless endpoint (Bluetooth or Apple
+    /// Continuity) and make it the system default on an explicit user action.
+    ///
+    /// Only a backend that can drive the connection itself sets this; elsewhere
+    /// it stays `false`, so the interface never offers a connect control that
+    /// the operating system actually owns.
+    pub wireless_connect: bool,
     /// Can enumerate per-application audio sessions.
     pub process_enumeration: bool,
     /// Can control per-application volume.
     pub per_process_volume: bool,
     /// Can control per-application mute.
     pub per_process_mute: bool,
+    /// Can raise a per-application volume above 100% (boost).
+    ///
+    /// Boost is a genuine gain applied to a single application, not a
+    /// normalized level: the mixer only shows the extended range where the
+    /// backend actually applies it.
+    pub volume_boost: bool,
+    /// Can route a single application's output to a chosen output endpoint.
+    ///
+    /// Only a backend whose sound server or mixer exposes a real per-stream
+    /// routing operation sets this; elsewhere it stays `false` so the mixer
+    /// never offers a control that would silently do nothing.
+    pub per_process_routing: bool,
+    /// Can bring an application's window to the foreground.
+    ///
+    /// Only a backend whose window system really exposes an activation call
+    /// sets this; elsewhere it stays `false` so the interface never offers a
+    /// "show it" affordance that would silently do nothing.
+    pub process_activation: bool,
     /// Can produce live input level meters.
     pub input_metering: bool,
     /// Can produce live output level meters from a process tap or loopback.

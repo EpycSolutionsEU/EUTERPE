@@ -28,7 +28,9 @@ use std::sync::mpsc::{self, Sender};
 
 use base64::Engine as _;
 use parking_lot::Mutex;
-use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
+use windows::Win32::Devices::FunctionDiscovery::{
+    PKEY_Device_EnumeratorName, PKEY_Device_FriendlyName,
+};
 use windows::Win32::Foundation::{
     CloseHandle, HANDLE, ERROR_SUCCESS, RPC_E_CHANGED_MODE, S_OK,
 };
@@ -260,6 +262,27 @@ fn friendly_name(device: &IMMDevice) -> Option<String> {
         let name = PropVariantToStringAlloc(&value).ok().map(pwstr_to_string);
         let _ = PropVariantClear(&mut value);
         name
+    }
+}
+
+/// True for audio endpoints provided by the Bluetooth enumerator (`BTHENUM`).
+///
+/// Windows exposes the device's enumerator through `PKEY_Device_EnumeratorName`;
+/// Bluetooth headsets and speakers report `BTHENUM`, which is the reliable
+/// signal for a wireless Bluetooth endpoint.
+fn is_bluetooth_endpoint(device: &IMMDevice) -> bool {
+    unsafe {
+        let Ok(store) = device.OpenPropertyStore(STGM_READ) else {
+            return false;
+        };
+        let Ok(mut value) = store.GetValue(&PKEY_Device_EnumeratorName) else {
+            return false;
+        };
+        let enumerator = PropVariantToStringAlloc(&value).ok().map(pwstr_to_string);
+        let _ = PropVariantClear(&mut value);
+        enumerator
+            .map(|name| name.eq_ignore_ascii_case("BTHENUM"))
+            .unwrap_or(false)
     }
 }
 
@@ -588,6 +611,7 @@ fn collect_devices() -> Result<Vec<AudioDevice>> {
                 direction,
                 is_default,
                 is_virtual: false,
+                is_bluetooth: is_bluetooth_endpoint(&device),
                 channels,
                 sample_rate,
                 volume,
@@ -795,9 +819,22 @@ impl AudioBackend for WindowsBackend {
             // Changing the system default endpoint requires the undocumented
             // IPolicyConfig interface, so it is not offered.
             default_device_switch: false,
+            // The operating system owns Bluetooth pairing and connection; a
+            // wireless endpoint is not driven by EUTERPE on Windows.
+            wireless_connect: false,
             process_enumeration: true,
             per_process_volume: true,
             per_process_mute: true,
+            // WASAPI's ISimpleAudioVolume clamps at unity: there is no per-stream
+            // gain, so no boost is offered.
+            volume_boost: false,
+            // WASAPI exposes no per-session routing; a stream follows its
+            // endpoint.
+            per_process_routing: false,
+            // Bringing a window to the foreground needs SetForegroundWindow /
+            // AllowSetForegroundWindow coordination that this backend does not
+            // implement yet, so the control stays hidden on Windows.
+            process_activation: false,
             input_metering: true,
             output_metering: true,
             notes: vec![

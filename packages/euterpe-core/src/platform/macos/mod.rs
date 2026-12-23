@@ -18,10 +18,12 @@
 
 pub mod apps;
 pub mod coreaudio;
-pub mod menubar;
 pub mod meter;
 pub mod tap;
 pub mod watch;
+
+use std::collections::{HashMap, HashSet};
+use std::time::{Duration, Instant};
 
 use parking_lot::Mutex;
 
@@ -35,10 +37,18 @@ use crate::audio::types::{
 use crate::error::{EuterpeError, Result};
 
 use coreaudio::{
-    kAudioDeviceTransportTypeAggregate, kAudioDeviceTransportTypeVirtual, kAudioObjectPropertyScopeInput,
-    kAudioObjectPropertyScopeOutput,
+    kAudioDeviceTransportTypeAggregate, kAudioDeviceTransportTypeBluetooth,
+    kAudioDeviceTransportTypeBluetoothLE, kAudioDeviceTransportTypeContinuityCapture,
+    kAudioDeviceTransportTypeContinuityCaptureWireless, kAudioDeviceTransportTypeVirtual,
+    kAudioObjectPropertyScopeInput, kAudioObjectPropertyScopeOutput,
 };
 use meter::MeterManager;
+use objc2::AnyThread as _;
+use objc2_app_kit::{
+    NSBitmapImageFileType, NSBitmapImageRep, NSBitmapImageRepPropertyKey, NSCompositingOperation,
+    NSDeviceRGBColorSpace, NSGraphicsContext, NSImage,
+};
+use objc2_foundation::{NSDictionary, NSInteger, NSPoint, NSRect, NSSize, NSString};
 
 /// UID prefix the EUTERPE virtual audio device driver registers its endpoints
 /// under. Detection scans the real HAL device list for this prefix, so nothing
@@ -53,6 +63,93 @@ fn scope_of(direction: Direction) -> u32 {
     }
 }
 
+/// Number of bitmap pixels the status icon carries per point.
+///
+/// The macOS menu bar is a Retina surface. The tray draws a bitmap at one point
+/// per pixel unless the icon declares a scale, so a symbol rendered at its own
+/// point size is upscaled and looks soft. Rendering at this factor and passing
+/// the same factor to the tray keeps the icon sharp; see [`status_icon_png`].
+pub const STATUS_ICON_PIXEL_SCALE: f64 = 2.0;
+
+/// Render the menu bar symbol this application showed before the tray was
+/// unified, as PNG bytes.
+///
+/// Every desktop platform now shares one system-tray icon, which replaced the
+/// AppKit `NSStatusItem` macOS used to install. That status item drew the
+/// `slider.horizontal.3` SF Symbol; this renders the same symbol so the shared
+/// tray keeps the icon macOS had before. The caller draws it as a template
+/// image, so the system still recolours it for the light and dark menu bar.
+///
+/// The symbol keeps its own point size: the status item let the menu bar place
+/// it at that natural size, and stretching it into a fixed square made the tray
+/// icon look too large next to a menu bar icon. The bitmap is emitted at
+/// [`STATUS_ICON_PIXEL_SCALE`] pixels per point so it stays sharp on Retina.
+///
+/// Returns `None` when the running system does not provide the symbol, so the
+/// caller can fall back to the bundled application icon.
+pub fn status_icon_png() -> Option<Vec<u8>> {
+    let image = NSImage::imageWithSystemSymbolName_accessibilityDescription(
+        &NSString::from_str("slider.horizontal.3"),
+        None,
+    )?;
+    let source = image.size();
+    if source.width <= 0.0 || source.height <= 0.0 {
+        return None;
+    }
+    // The bitmap holds one pixel per point at the current scale; rounding up
+    // keeps the redraw from clipping the symbol's outer edge.
+    let width = (source.width * STATUS_ICON_PIXEL_SCALE).ceil() as NSInteger;
+    let height = (source.height * STATUS_ICON_PIXEL_SCALE).ceil() as NSInteger;
+
+    // Redraw the symbol into a bitmap rep of that pixel size. A null `planes`
+    // pointer lets AppKit allocate the backing store.
+    // SAFETY: `planes` is null, the geometry is a positive pixel size and
+    // `NSDeviceRGBColorSpace` is a valid colour space name.
+    let target = unsafe {
+        NSBitmapImageRep::initWithBitmapDataPlanes_pixelsWide_pixelsHigh_bitsPerSample_samplesPerPixel_hasAlpha_isPlanar_colorSpaceName_bytesPerRow_bitsPerPixel(
+            NSBitmapImageRep::alloc(),
+            std::ptr::null_mut(),
+            width,
+            height,
+            8,
+            4,
+            true,
+            false,
+            NSDeviceRGBColorSpace,
+            0,
+            0,
+        )
+    }?;
+
+    let context = NSGraphicsContext::graphicsContextWithBitmapImageRep(&target)?;
+    NSGraphicsContext::setCurrentContext(Some(&context));
+    // The symbol is drawn at its natural size into a bitmap that has scale
+    // times as many pixels, so the extra pixels carry real detail rather than a
+    // blurred upscale.
+    let destination = NSRect::new(
+        NSPoint::new(0.0, 0.0),
+        NSSize::new(width as f64, height as f64),
+    );
+    let whole = NSRect::new(NSPoint::new(0.0, 0.0), source);
+    image.drawInRect_fromRect_operation_fraction(
+        destination,
+        whole,
+        NSCompositingOperation::SourceOver,
+        1.0,
+    );
+    context.flushGraphics();
+    NSGraphicsContext::setCurrentContext(None);
+
+    let properties: objc2::rc::Retained<
+        NSDictionary<NSBitmapImageRepPropertyKey, objc2::runtime::AnyObject>,
+    > = NSDictionary::new();
+    // SAFETY: `target` is a valid bitmap image representation and an empty
+    // property dictionary is accepted by the encoder.
+    let png =
+        unsafe { target.representationUsingType_properties(NSBitmapImageFileType::PNG, &properties) }?;
+    Some(png.to_vec())
+}
+
 /// The macOS CoreAudio backend.
 pub struct MacOsBackend {
     meters: MeterManager,
@@ -60,7 +157,20 @@ pub struct MacOsBackend {
     has_process_objects: bool,
     /// The installed change watcher, when one has been registered.
     watcher: Mutex<Option<watch::ChangeWatcher>>,
+    /// Resolved channel-id -> process-object map with the time it was taken.
+    channel_cache: Mutex<Option<(Instant, HashMap<String, Vec<u32>>)>>,
 }
+
+/// How long the resolved channel -> process-object map is reused.
+///
+/// Resolving an application re-reads and regroups the whole CoreAudio process
+/// list, which is by far the most expensive part of a meter tick. Reusing the
+/// map for this window keeps fast polling cheap: it is rebuilt at most once per
+/// window however many sources a tick carries and however often a tick runs. A
+/// level meter tolerates a process mapping that is up to this old, and an
+/// explicit [`AudioBackend::refresh`] drops the cache so a deliberate
+/// re-enumeration always sees fresh data.
+const CHANNEL_CACHE_TTL: Duration = Duration::from_millis(1000);
 
 impl MacOsBackend {
     /// Create the backend and probe feature availability once.
@@ -76,6 +186,7 @@ impl MacOsBackend {
             taps: tap::TapManager::new(),
             has_process_objects,
             watcher: Mutex::new(None),
+            channel_cache: Mutex::new(None),
         })
     }
 
@@ -97,9 +208,27 @@ impl MacOsBackend {
     /// The returned CoreAudio object ids are *parallel* to the records: the
     /// grouping engine works on the records, and the object ids are what the tap
     /// manager needs to actually control a source.
+    ///
+    /// An application that renders its audio through a helper but is not an audio
+    /// client itself — Safari plays through its WebKit GPU helper — is appended
+    /// as its own record. See [`adopt_owner`]: without it the helper would form a
+    /// helper-only group, which the user interface treats as a background
+    /// process and hides, so the playing application would never appear.
     fn read_processes(&self) -> Result<(Vec<SourceRecord>, Vec<u32>)> {
         let objects = coreaudio::process_object_list().map_err(|s| hal_err("list processes", s))?;
         let own = std::process::id();
+
+        // Pids of the enumerated audio clients. An owner that appears here has a
+        // record of its own and must not be adopted a second time below.
+        let present: HashSet<u32> = objects
+            .iter()
+            .filter_map(|&object| coreaudio::process_pid(object).ok())
+            .collect();
+
+        // Owners that render audio through a helper without being audio clients
+        // themselves, keyed by pid so one application is adopted once.
+        let mut adopted: HashMap<u32, apps::AppMeta> = HashMap::new();
+
         let mut records = Vec::new();
         let mut handles = Vec::new();
 
@@ -121,6 +250,12 @@ impl MacOsBackend {
             // WebKit helper that has been re-parented to `launchd` back to its
             // application, something the parent chain cannot express.
             let owner_pid = coreaudio::responsible_pid(pid).filter(|owner| *owner != pid && *owner != own);
+
+            if let Some(owner) = owner_pid {
+                if !present.contains(&owner) {
+                    adopt_owner(&mut adopted, owner);
+                }
+            }
 
             records.push(SourceRecord {
                 pid,
@@ -144,6 +279,29 @@ impl MacOsBackend {
             handles.push(object);
         }
 
+        // Append one record per adopted owner: the application's real identity,
+        // name and icon, classified as a primary source so the helper that
+        // follows its responsible pid lands in an application group. It has no
+        // CoreAudio object of its own, so the sentinel handle keeps `handles`
+        // parallel to `records` while resolving to no tap target.
+        for (owner_pid, meta) in adopted {
+            records.push(SourceRecord {
+                pid: owner_pid,
+                parent_pid: None,
+                owner_pid: None,
+                app_identity: meta.bundle_id.filter(|bundle| !bundle.is_empty()),
+                install_root: meta.bundle_path,
+                executable: meta.executable,
+                process_name: None,
+                session_id: None,
+                display_name: meta.localized_name.filter(|name| !name.is_empty()),
+                icon: meta.icon,
+                is_outputting: false,
+                class: RecordClass::Primary,
+            });
+            handles.push(coreaudio::kAudioObjectUnknown);
+        }
+
         Ok((records, handles))
     }
 
@@ -160,13 +318,70 @@ impl MacOsBackend {
     /// the main process and every helper together. Re-running the shared engine
     /// keeps this resolution identical to the one that produced the channel id,
     /// so a browser whose audio moves between helpers keeps working.
+    ///
+    /// The same mapping already backs metering, so a control write reuses the
+    /// one a recent meter tick built instead of regrouping the whole process
+    /// list on every click, which a per-application boost would otherwise pay on
+    /// top of starting the render path.
     fn resolve_objects(&self, id: &str) -> Result<Vec<u32>> {
-        let (_records, handles, groups) = self.groups()?;
-        groups
-            .iter()
-            .find(|group| group.channel_id(Platform::MacOs) == id)
-            .map(|group| group.members.iter().map(|&index| handles[index]).collect())
+        self.channel_objects()?
+            .get(id)
+            .cloned()
             .ok_or_else(|| EuterpeError::NotFound(format!("process {id}")))
+    }
+
+    /// Every application channel id mapped to its CoreAudio process objects, as
+    /// of at most [`CHANNEL_CACHE_TTL`] ago.
+    ///
+    /// One meter tick that covers many applications resolves them all from this
+    /// single map instead of re-grouping the process list per application, and a
+    /// tick that arrives inside the cache window pays nothing at all.
+    fn channel_objects(&self) -> Result<HashMap<String, Vec<u32>>> {
+        let mut slot = self.channel_cache.lock();
+        if let Some((taken, map)) = slot.as_ref() {
+            if taken.elapsed() < CHANNEL_CACHE_TTL {
+                return Ok(map.clone());
+            }
+        }
+        let (_records, handles, groups) = self.groups()?;
+        let map: HashMap<String, Vec<u32>> = groups
+            .iter()
+            .map(|group| {
+                let objects = group
+                    .members
+                    .iter()
+                    .map(|&index| handles[index])
+                    // An adopted owner has no CoreAudio object of its own; the
+                    // sentinel is skipped so it never becomes a tap target.
+                    .filter(|&object| object != coreaudio::kAudioObjectUnknown)
+                    .collect();
+                (group.channel_id(Platform::MacOs), objects)
+            })
+            .collect();
+        *slot = Some((Instant::now(), map.clone()));
+        Ok(map)
+    }
+
+    /// Level of one application, through its resolved CoreAudio process
+    /// objects.
+    ///
+    /// `objects` is `None` when the process objects could not be resolved; that
+    /// is reported as "unavailable" rather than as silence.
+    fn application_level(&self, id: &str, objects: Option<&[u32]>) -> MeterReading {
+        let Some(objects) = objects else {
+            return MeterReading::status(MeterStatus::Unavailable);
+        };
+        if self
+            .taps
+            .ensure_monitor(id, tap::TapSource::Processes(objects.to_vec()))
+            .is_err()
+        {
+            return MeterReading::status(MeterStatus::NoPermission);
+        }
+        match self.taps.level(id) {
+            Some(level) => MeterReading::ok(level),
+            None => MeterReading::status(MeterStatus::Unavailable),
+        }
     }
 
     /// Average the per-element volumes of a device in a scope.
@@ -253,6 +468,9 @@ impl AudioBackend for MacOsBackend {
         notes.push(
             "CoreAudio reports default-device switches and external volume or mute changes; the app forwards them so the interface follows the system instead of showing stale values.".into(),
         );
+        notes.push(
+            "A wireless endpoint (Bluetooth or Apple Continuity) is only brought up when the user asks for it: EUTERPE opens a real capture stream, which is what makes the operating system establish the link, and then selects the endpoint as the system default.".into(),
+        );
         Capabilities {
             backend: "macos-coreaudio".into(),
             version: env!("CARGO_PKG_VERSION").into(),
@@ -260,9 +478,21 @@ impl AudioBackend for MacOsBackend {
             device_volume: true,
             device_mute: true,
             default_device_switch: true,
+            // The HAL lets EUTERPE open a wireless endpoint itself, which is
+            // what makes macOS establish a Bluetooth or Continuity connection.
+            wireless_connect: true,
             process_enumeration: self.has_process_objects,
             per_process_volume: self.has_process_objects,
             per_process_mute: self.has_process_objects,
+            // The Process Tap render path applies an arbitrary per-process gain,
+            // so it can boost above unity as well as attenuate.
+            volume_boost: self.has_process_objects,
+            // CoreAudio exposes no per-process output routing without
+            // redirecting the whole system default, so it stays `false` here.
+            per_process_routing: false,
+            // AppKit's `NSRunningApplication` can raise another application's
+            // window, which the panel offers as a click on the application icon.
+            process_activation: true,
             input_metering: true,
             output_metering: self.has_process_objects,
             notes,
@@ -270,7 +500,10 @@ impl AudioBackend for MacOsBackend {
     }
 
     fn refresh(&self) -> Result<()> {
-        // The HAL is queried live on every call, so nothing to invalidate.
+        // The HAL is queried live on every call, so there is no cache to drop
+        // but the one above: a caller that asks for a refresh wants the next
+        // meter tick to see the re-enumerated processes too.
+        *self.channel_cache.lock() = None;
         Ok(())
     }
 
@@ -296,6 +529,14 @@ impl AudioBackend for MacOsBackend {
             let transport = coreaudio::transport_type(object).unwrap_or(0);
             let is_virtual =
                 transport == kAudioDeviceTransportTypeVirtual || transport == kAudioDeviceTransportTypeAggregate;
+            // Wireless endpoints (classic and LE Bluetooth plus Apple
+            // Continuity capture, which is how a connected iPhone or iPad
+            // exposes its microphone) are surfaced under "Connected devices"
+            // rather than the external device list.
+            let is_bluetooth = transport == kAudioDeviceTransportTypeBluetooth
+                || transport == kAudioDeviceTransportTypeBluetoothLE
+                || transport == kAudioDeviceTransportTypeContinuityCapture
+                || transport == kAudioDeviceTransportTypeContinuityCaptureWireless;
             let sample_rate = coreaudio::nominal_sample_rate(object).unwrap_or(0.0) as u32;
 
             for direction in [Direction::Input, Direction::Output] {
@@ -330,6 +571,7 @@ impl AudioBackend for MacOsBackend {
                     direction,
                     is_default,
                     is_virtual,
+                    is_bluetooth,
                     channels: channels.min(u16::MAX as u32) as u16,
                     sample_rate,
                     volume,
@@ -351,6 +593,21 @@ impl AudioBackend for MacOsBackend {
 
     fn set_default_device(&self, direction: Direction, id: &DeviceId) -> Result<()> {
         let (object, _) = self.resolve_device(id)?;
+        coreaudio::set_default_device(scope_of(direction), object)
+            .map_err(|s| hal_err("set default device", s))
+    }
+
+    fn connect_device(&self, direction: Direction, id: &DeviceId) -> Result<()> {
+        let (object, name) = self.resolve_device(id)?;
+        // Opening a real capture stream is what makes macOS bring a wireless
+        // input endpoint up: the HAL starts the transport, which establishes
+        // the Bluetooth or Apple Continuity connection. The stream stays open,
+        // so the link the user asked for stays up. An output endpoint has no
+        // capture path; there, selecting it as the system default is what
+        // routes audio to it and triggers the connection.
+        if direction == Direction::Input {
+            let _ = self.meters.ensure(id, &name, direction);
+        }
         coreaudio::set_default_device(scope_of(direction), object)
             .map_err(|s| hal_err("set default device", s))
     }
@@ -494,6 +751,42 @@ impl AudioBackend for MacOsBackend {
             .set_muted(id, tap::TapSource::Processes(objects), muted)
     }
 
+    /// Raise and focus an application's window through AppKit.
+    ///
+    /// The channel id addresses a logical application, so the group's members
+    /// are tried until one activates: the representative member (a user-facing
+    /// process whenever the group has one) first, so the main application is
+    /// raised rather than a helper. A group AppKit refuses to activate — a
+    /// background-only agent, or a group whose processes AppKit does not track —
+    /// reports an honest error instead of pretending the window came forward.
+    fn activate_process(&self, id: &str) -> Result<()> {
+        let (records, _handles, groups) = self.groups()?;
+        let group = groups
+            .iter()
+            .find(|group| group.channel_id(Platform::MacOs) == id)
+            .ok_or_else(|| EuterpeError::NotFound(format!("process {id}")))?;
+
+        let representative = group.representative(&records);
+        let ordered = std::iter::once(representative).chain(
+            group
+                .members
+                .iter()
+                .copied()
+                .filter(|&index| index != representative),
+        );
+
+        if ordered
+            .into_iter()
+            .any(|index| apps::activate(records[index].pid))
+        {
+            return Ok(());
+        }
+
+        Err(EuterpeError::backend(
+            "AppKit declined to activate this application",
+        ))
+    }
+
     fn meter(&self, id: &DeviceId, direction: Direction) -> Result<MeterReading> {
         let (object, name) = match self.resolve_device(id) {
             Ok(resolved) => resolved,
@@ -544,25 +837,42 @@ impl AudioBackend for MacOsBackend {
                 if !self.has_process_objects {
                     return Ok(MeterReading::status(MeterStatus::Unsupported));
                 }
-                let Ok(objects) = self.resolve_objects(id) else {
-                    return Ok(MeterReading::status(MeterStatus::Unavailable));
-                };
-                if self
-                    .taps
-                    .ensure_monitor(id, tap::TapSource::Processes(objects))
-                    .is_err()
-                {
-                    return Ok(MeterReading::status(MeterStatus::NoPermission));
-                }
-                Ok(match self.taps.level(id) {
-                    Some(level) => MeterReading::ok(level),
-                    None => MeterReading::status(MeterStatus::Unavailable),
-                })
+                // Resolve through the shared cache so a burst of per-source
+                // calls stays as cheap as one batched call.
+                let objects = self
+                    .channel_objects()
+                    .ok()
+                    .and_then(|mut map| map.remove(id));
+                Ok(self.application_level(id, objects.as_deref()))
             }
             // Endpoints keep using the capture-based meter.
             ChannelId::LocalDevice(device) => self.meter(&device.id, device.direction),
             _ => Ok(MeterReading::status(MeterStatus::Unsupported)),
         }
+    }
+
+    /// Batch version of [`AudioBackend::meter_source`].
+    ///
+    /// Every application source is served from one process enumeration (see
+    /// [`MacOsBackend::channel_objects`]), so a tick that meters many
+    /// applications costs the same as a tick that meters one.
+    fn meter_many(&self, sources: &[ChannelId]) -> Result<Vec<MeterReading>> {
+        let mut objects: Option<HashMap<String, Vec<u32>>> = None;
+        let mut readings = Vec::with_capacity(sources.len());
+        for source in sources {
+            let reading = match source {
+                ChannelId::LocalApplication(id) if self.has_process_objects => {
+                    if objects.is_none() {
+                        objects = self.channel_objects().ok();
+                    }
+                    let resolved = objects.as_ref().and_then(|map| map.get(id));
+                    self.application_level(id, resolved.map(Vec::as_slice))
+                }
+                other => self.meter_source(other)?,
+            };
+            readings.push(reading);
+        }
+        Ok(readings)
     }
 
     fn watch_changes(&self, callback: crate::audio::backend::ChangeListener) -> bool {
@@ -674,6 +984,49 @@ fn is_helper_name(bundle_id: Option<&str>, executable: Option<&str>) -> bool {
     MARKERS.iter().any(|marker| haystack.contains(marker))
 }
 
+/// Adopt an owner that renders audio through a helper without being an audio
+/// client itself.
+///
+/// This is what makes Safari appear while it plays: the WebKit GPU helper holds
+/// the output stream and reports Safari as its responsible pid, but Safari's own
+/// process never opens one, so it is absent from the CoreAudio process list. The
+/// adopted owner is appended as a primary record, so the helper folds into a
+/// real application group instead of a helper-only one.
+///
+/// Only a genuine user-facing application — AppKit's regular or accessory policy
+/// — with a usable identity is adopted. A daemon, an XPC service, a
+/// helper-named bundle or a process AppKit does not track is left alone, so
+/// adoption cannot invent a stray or duplicate application.
+fn adopt_owner(adopted: &mut HashMap<u32, apps::AppMeta>, pid: u32) {
+    if adopted.contains_key(&pid) {
+        return;
+    }
+    let Some(meta) = apps::meta(pid) else {
+        return;
+    };
+    if is_adoptable_owner(&meta) {
+        adopted.insert(pid, meta);
+    }
+}
+
+/// Whether an absent owner is a real application worth adopting.
+///
+/// The decision is separated from [`adopt_owner`] so it can be reasoned about
+/// and tested without a running process.
+fn is_adoptable_owner(meta: &apps::AppMeta) -> bool {
+    let user_facing = matches!(
+        meta.activation,
+        Some(apps::Activation::Regular) | Some(apps::Activation::Accessory)
+    );
+    let named = !is_helper_name(meta.bundle_id.as_deref(), meta.executable.as_deref());
+    let identified = meta
+        .bundle_id
+        .as_deref()
+        .is_some_and(|bundle| !bundle.is_empty())
+        || meta.bundle_path.is_some();
+    user_facing && named && identified
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -721,5 +1074,60 @@ mod tests {
         assert!(is_helper_name(Some("com.apple.WebKit.GPU"), None));
         assert!(is_helper_name(None, Some("/usr/libexec/webcontent")));
         assert!(!is_helper_name(Some("com.spotify.client"), Some("/Applications/Spotify.app")));
+    }
+
+    #[test]
+    fn adopts_the_application_behind_an_audio_helper() {
+        // Safari: a regular application whose audio is rendered by its WebKit
+        // helper. It is not an audio client itself, so it must be adopted.
+        let meta = meta_with(
+            apps::Activation::Regular,
+            "/Applications/Safari.app/Contents/MacOS/Safari",
+        );
+        assert!(is_adoptable_owner(&meta));
+
+        // A menu bar application is user facing too.
+        let accessory = meta_with(
+            apps::Activation::Accessory,
+            "/Applications/Example.app/Contents/MacOS/Example",
+        );
+        assert!(is_adoptable_owner(&accessory));
+    }
+
+    #[test]
+    fn never_adopts_background_processes() {
+        let prohibited = meta_with(
+            apps::Activation::Prohibited,
+            "/Applications/Example.app/Contents/MacOS/Example",
+        );
+        assert!(!is_adoptable_owner(&prohibited));
+
+        // An untracked activation is not a user-facing application either.
+        let mut unknown = meta_with(
+            apps::Activation::Regular,
+            "/Applications/Example.app/Contents/MacOS/Example",
+        );
+        unknown.activation = None;
+        assert!(!is_adoptable_owner(&unknown));
+    }
+
+    #[test]
+    fn never_adopts_a_helper_or_an_identityless_process() {
+        // An owner that is itself named like a helper must not become an app.
+        let mut helper = meta_with(
+            apps::Activation::Accessory,
+            "/Applications/Example.app/Contents/XPCServices/thing.xpc",
+        );
+        helper.bundle_id = Some("com.vendor.Thing.helper".into());
+        assert!(!is_adoptable_owner(&helper));
+
+        // Without any identity there is nothing to group an application under.
+        let mut anonymous = meta_with(
+            apps::Activation::Regular,
+            "/Applications/Example.app/Contents/MacOS/Example",
+        );
+        anonymous.bundle_id = None;
+        anonymous.bundle_path = None;
+        assert!(!is_adoptable_owner(&anonymous));
     }
 }

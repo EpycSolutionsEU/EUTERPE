@@ -22,6 +22,7 @@ pub mod analytics;
 pub mod audio;
 pub mod config;
 pub mod diagnostics;
+pub mod ducking;
 pub mod error;
 #[cfg(feature = "ffi")]
 pub mod ffi;

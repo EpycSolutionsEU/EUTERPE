@@ -34,6 +34,21 @@ pub trait AudioBackend: Send + Sync {
     /// Change the system default endpoint for a direction.
     fn set_default_device(&self, direction: Direction, id: &DeviceId) -> Result<()>;
 
+    /// Actively bring a wireless endpoint up and make it the system default.
+    ///
+    /// This is the user-initiated counterpart to the automatic activation
+    /// EUTERPE no longer performs: it is only ever called from an explicit user
+    /// action. A backend that can drive the connection itself implements it
+    /// (macOS opens a real capture stream, which is what makes the operating
+    /// system establish the Bluetooth or Continuity link, and then selects the
+    /// endpoint as the system default). The default reports the operation as
+    /// unsupported so a caller can never believe a device was connected when it
+    /// was not; callers gate the control on
+    /// [`Capabilities::wireless_connect`].
+    fn connect_device(&self, _direction: Direction, _id: &DeviceId) -> Result<()> {
+        Err(EuterpeError::unsupported("connecting a wireless endpoint"))
+    }
+
     /// Read the system output master volume (0.0..=1.0).
     fn master_volume(&self) -> Result<Option<f32>>;
 
@@ -60,6 +75,31 @@ pub trait AudioBackend: Send + Sync {
 
     /// Write the mute state of a single application.
     fn set_process_mute(&self, id: &str, muted: bool) -> Result<()>;
+
+    /// Route a single application's output to a chosen output endpoint.
+    ///
+    /// Only a backend whose sound server exposes a real per-stream routing
+    /// operation implements this. The default reports the operation as
+    /// unsupported so a caller can never believe a route was applied when it was
+    /// not; callers gate the control on
+    /// [`Capabilities::per_process_routing`].
+    fn set_process_route(&self, _id: &str, _device: &DeviceId) -> Result<()> {
+        Err(EuterpeError::unsupported(
+            "routing an application to an output device",
+        ))
+    }
+
+    /// Bring an application's window to the foreground.
+    ///
+    /// Only a backend whose window system exposes a real activation call
+    /// implements this. The default reports the operation as unsupported so a
+    /// caller can never believe a window was raised when it was not; callers
+    /// gate the control on [`Capabilities::process_activation`].
+    fn activate_process(&self, _id: &str) -> Result<()> {
+        Err(EuterpeError::unsupported(
+            "bringing an application to the foreground",
+        ))
+    }
 
     /// Read a live level for an endpoint.
     ///
@@ -90,6 +130,21 @@ pub trait AudioBackend: Send + Sync {
             ChannelId::LocalDevice(device) => self.meter(&device.id, device.direction),
             _ => Ok(MeterReading::status(MeterStatus::Unsupported)),
         }
+    }
+
+    /// Read live levels for several sources in one call.
+    ///
+    /// The result holds one reading per source, in the order the sources were
+    /// given. This exists because resolving a source can be far more expensive
+    /// than reading its level: macOS re-reads and regroups the whole CoreAudio
+    /// process list to resolve one application. A backend where that work can
+    /// serve several sources at once overrides this; the default keeps the
+    /// per-source behaviour of [`AudioBackend::meter_source`].
+    fn meter_many(&self, sources: &[ChannelId]) -> Result<Vec<MeterReading>> {
+        sources
+            .iter()
+            .map(|source| self.meter_source(source))
+            .collect()
     }
 
     /// Report the state of the optional EUTERPE virtual audio device.
@@ -133,6 +188,29 @@ pub fn checked_volume(volume: f32) -> Result<f32> {
     if !volume.is_finite() || !(0.0..=1.0).contains(&volume) {
         return Err(EuterpeError::Other(format!(
             "volume {volume} out of range 0.0..=1.0"
+        )));
+    }
+    Ok(volume)
+}
+
+/// Highest per-application boost factor the mixer offers.
+///
+/// Boost is a real gain applied to a single application's stream. Four times is
+/// the ceiling: beyond it the amplified signal clips for almost every source, so
+/// the control would stop being useful.
+pub const MAX_BOOST: f32 = 4.0;
+
+/// Validate a per-application volume, optionally allowing a boost above 100%.
+///
+/// A backend that advertises [`Capabilities::volume_boost`] passes
+/// `allow_boost = true`, extending the accepted range to `0.0..=MAX_BOOST`.
+/// Every other caller passes `false` and keeps the normalized `0.0..=1.0`
+/// range, so a boost is only ever accepted where the backend truly applies it.
+pub fn checked_process_volume(volume: f32, allow_boost: bool) -> Result<f32> {
+    let max = if allow_boost { MAX_BOOST } else { 1.0 };
+    if !volume.is_finite() || !(0.0..=max).contains(&volume) {
+        return Err(EuterpeError::Other(format!(
+            "process volume {volume} out of range 0.0..={max}"
         )));
     }
     Ok(volume)
