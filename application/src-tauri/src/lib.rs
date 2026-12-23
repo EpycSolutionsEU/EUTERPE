@@ -8,8 +8,10 @@
 mod cloud;
 mod commands;
 mod state;
-// The Windows menu bar equivalent: a system-tray icon plus a popup window.
-#[cfg(target_os = "windows")]
+// The always-available mixer surface: a system-tray icon plus a popup window.
+// It is shared by macOS, Windows and Linux instead of a separate native
+// implementation per platform.
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 mod tray;
 
 use std::sync::Arc;
@@ -36,9 +38,19 @@ pub fn run() {
         }
     };
 
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        // General key-value store for frontend preferences.
+        .plugin(tauri_plugin_store::Builder::new().build());
+
+    // The tray popup only becomes reachable over another application's
+    // full-screen Space as an `NSPanel`, which this plugin provides. It is
+    // registered on macOS only; the other platforms keep the plain window.
+    #[cfg(target_os = "macos")]
+    let builder = builder.plugin(tauri_nspanel::init::<tauri::Wry>());
+
+    let app = builder
         .manage(app_state)
         .setup(|app| {
             // Forward platform audio changes (default-device switch, external
@@ -53,20 +65,13 @@ pub fn run() {
                 tracing::info!("this platform does not report audio configuration changes");
             }
 
-            // Native menu bar mixer. This runs on the main thread, which is
-            // where AppKit requires it. A failure here is not fatal: the local
-            // audio controls keep working without the menu bar icon.
-            #[cfg(target_os = "macos")]
-            if let Err(err) =
-                euterpe_core::platform::macos::menubar::install(host.clone())
-            {
-                tracing::warn!("could not install the menu bar mixer: {err}");
-            }
-
-            // Windows equivalent of the menu bar mixer: a system-tray icon
-            // whose left click opens the compact mixer popup. Not fatal either:
-            // the local audio controls keep working without the tray icon.
-            #[cfg(target_os = "windows")]
+            // The always-reachable mixer is a system-tray icon whose left click
+            // opens a compact popup window. That popup is the regular React
+            // frontend rendered on its own `tray` surface, so macOS, Windows and
+            // Linux share one implementation instead of a native menu bar per
+            // platform. A failure here is not fatal: the local audio controls
+            // keep working without the tray icon.
+            #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
             if let Err(err) = tray::install(app.handle()) {
                 tracing::warn!("could not install the tray mixer: {err}");
             }
@@ -83,21 +88,20 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // The mixer also lives outside the main window on both desktop
-            // platforms: in the macOS menu bar and in the Windows system tray.
-            // Closing the main window must therefore not quit the application —
-            // hiding it keeps the audio host and the always-available mixer
-            // alive. macOS brings the window back from the Dock icon, Windows
-            // from the tray menu. Elsewhere there is no such surface, so
-            // closing the window quits normally.
-            #[cfg(any(target_os = "macos", target_os = "windows"))]
+            // The mixer also lives outside the main window on every desktop
+            // platform: the tray icon brings it back. Closing the main window
+            // must therefore not quit the application — hiding it keeps the
+            // audio host and the always-available mixer alive. macOS also brings
+            // the window back from the Dock icon; Windows and Linux from the tray
+            // menu. On targets with no such surface, closing the window quits.
+            #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
             if window.label() == "main" {
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                     api.prevent_close();
                     let _ = window.hide();
                 }
             }
-            #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+            #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
             let _ = (window, event);
         })
         .invoke_handler(tauri::generate_handler![
@@ -111,17 +115,25 @@ pub fn run() {
             commands::refresh_snapshot,
             commands::get_channels,
             commands::get_meter,
-            commands::get_channel_meter,
+            commands::get_channel_meters,
             commands::set_master_volume,
             commands::set_master_mute,
             commands::set_device_volume,
             commands::set_device_mute,
             commands::set_process_volume,
             commands::set_process_mute,
+            commands::activate_process,
+            commands::set_process_route,
             commands::set_default_device,
+            commands::connect_device,
             commands::apply_channel_command,
             commands::get_config,
             commands::update_settings,
+            commands::get_tray_config,
+            commands::set_tray_config,
+            commands::get_ducking,
+            commands::get_ducking_status,
+            commands::set_ducking,
             commands::get_pairing,
             commands::regenerate_pin,
             commands::revoke_device,

@@ -20,9 +20,29 @@ euterpe-core = { path = "../../packages/euterpe-core" }
 tauri = { version = "2", features = ["tray-icon", "image-png"] }
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
+# General key-value storage shared with the frontend, persisted inside the
+# application data directory. The frontend keeps user preferences (currently
+# the language) here instead of in a browser-local `localStorage`.
+tauri-plugin-store = "2"
 serde = { workspace = true }
 serde_json = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 parking_lot = { workspace = true }
 tokio = { version = "1.54.2", features = ["rt-multi-thread", "net", "sync", "time", "macros", "io-util"] }
+
+# Tauri's tray builder always draws tray bitmaps at a scale of 1, which would
+# leave the macOS menu bar symbol upscaled and soft. The desktop shell therefore
+# builds the macOS icon itself against Tauri's own tray backend to keep the
+# Retina scale. This is the exact backend Tauri uses, so the versions unify.
+#
+# The tray mixer popup must stay reachable while another application is in full
+# screen. macOS never admits a regular `NSWindow` into a foreign full-screen
+# Space; only a non-activating `NSPanel` carrying the `FullScreenAuxiliary`
+# collection behavior is allowed there, so the popup window is converted with
+# this plugin instead of staying a plain window (see `tray.rs`). License
+# MIT OR Apache-2.0, actively maintained. The plugin pulls `tauri` in with the
+# `macos-private-api` feature, which is a documented no-op since Tauri 2.12.1.
+[target.'cfg(target_os = "macos")'.dependencies]
+tray-icon = "0.27"
+tauri-nspanel = "2.1"
