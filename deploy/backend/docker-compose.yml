@@ -1,0 +1,39 @@
+# EpycSolutions Group - EUTERPE backend (local and single-node server).
+#
+# Start from this directory:
+#   cp .env.example .env      # once; .env is ignored by git
+#   docker compose up -d --build
+#   docker compose logs -f
+#
+# The service is published on the loopback interface only. Put nginx (or another
+# TLS terminator) in front of it for public access; see
+# docs/operations/euterpe-backend-deployment.md.
+name: euterpe-backend
+
+services:
+  euterpe-server:
+    build:
+      context: ../..
+      dockerfile: deploy/backend/Dockerfile
+    image: euterpe-server:local
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # Container-correct values. Do not set these in .env; use
+      # EUTERPE_HOST_PORT to change the published host port.
+      EUTERPE_BIND: 0.0.0.0:8787
+      EUTERPE_DB: /data/euterpe-server.sqlite
+    ports:
+      - "127.0.0.1:${EUTERPE_HOST_PORT:-8787}:8787"
+    volumes:
+      - euterpe-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8787/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+volumes:
+  euterpe-data:

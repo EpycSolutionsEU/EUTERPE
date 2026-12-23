@@ -28,9 +28,12 @@ uuid = { version = "1.29.3", features = ["v4", "serde"] }
 mdns-sd = "0.23.0"
 cpal = "0.18.2"
 anyhow = "1.0.105"
-# HTTP client for the self-hostable account/cloud backend. TLS is rustls so the
+# HTTP client for the central account/cloud backend. TLS is rustls so the
 # core has no OpenSSL/system TLS build dependency on any platform.
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+# Unpacks the downloaded virtual-audio-device driver archive. Pure Rust; the
+# `deflate` feature covers the archives the release pipeline produces.
+zip = { version = "9.9", default-features = false, features = ["deflate"] }
 # Only pulled in by the `android-jni` feature. Kept as a normal optional
 # dependency (not target gated) so the bridge still type checks on desktop CI.
 jni = { version = "0.21", optional = true }
@@ -46,33 +49,19 @@ objc2 = "0.6.5"
 objc2-foundation = "0.3.2"
 objc2-core-audio = { version = "0.3.2", default-features = false, features = ["std", "AudioHardware", "objc2", "objc2-foundation"] }
 # Localised application names and app icons for the process list come from
-# AppKit (`NSRunningApplication`), not from the CoreAudio HAL. The menu bar
-# mixer (`platform::macos::menubar`) additionally builds real AppKit controls,
-# so the status bar, popover, slider, button and progress indicator classes are
-# enabled here as well. `NSResponder` and `objc2-core-foundation` are hard
-# requirements: the former gates every control and view initialiser, the latter
-# gates the status item length constants and `NSStatusBar::statusItemWithLength`.
+# AppKit (`NSRunningApplication`), not from the CoreAudio HAL. Icons are redrawn
+# into a small bitmap before PNG-encoding, so the bitmap graphics classes are
+# enabled too. `NSApplicationActivationPolicy` gates the activation query.
+# `NSGraphics`/`NSGraphicsContext` are needed for that redraw (see
+# `platform::macos::apps`).
 objc2-app-kit = { version = "0.3.2", default-features = false, features = [
     "std",
     "libc",
     "objc2-core-foundation",
+    "NSApplication",
     "NSRunningApplication",
-    "NSResponder",
-    "NSView",
-    "NSViewController",
-    "NSPopover",
-    "NSStatusBar",
-    "NSStatusItem",
-    "NSStatusBarButton",
-    "NSControl",
-    "NSCell",
-    "NSButton",
-    "NSButtonCell",
-    "NSSlider",
-    "NSSliderCell",
-    "NSTextField",
-    "NSImageView",
-    "NSProgressIndicator",
+    "NSGraphics",
+    "NSGraphicsContext",
     "NSImage",
     "NSImageRep",
     "NSBitmapImageRep",
@@ -81,4 +70,31 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
 base64 = "0.22.1"
 
 [target.'cfg(target_os="windows")'.dependencies]
-windows = { version = "0.101.0", features = ["Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_Foundation", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_System_Threading", "Win32_Devices_FunctionDiscovery", "Win32_UI_Shell_PropertiesSystem"] }
+windows = { version = "0.101.0", features = [
+    "Win32_Media_Audio",
+    "Win32_Media_Audio_Endpoints",
+    "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Variant",
+    "Win32_System_Threading",
+    # `CreateToolhelp32Snapshot` / `Process32FirstW` / `Process32NextW` expose the
+    # parent process id used to fold a helper into the application it belongs to.
+    "Win32_System_Diagnostics_ToolHelp",
+    # `GetApplicationUserModelId` and `GetPackageFamilyName` expose the verified
+    # application identity of a process (unpackaged AUMID and MSIX/UWP package
+    # family name), so a logical application is keyed by identity instead of by
+    # process name.
+    "Win32_Storage_Packaging_Appx",
+    "Win32_Devices_FunctionDiscovery",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_FileSystem",
+] }
+# Encodes the icon extracted from a Windows executable (via GDI) as a PNG for
+# the per-application `icon` field.
+png = "0.18"
+# App icons are handed to the webview as `data:image/png;base64,...` URIs.
+base64 = "0.22.1"

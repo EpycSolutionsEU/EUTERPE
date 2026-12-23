@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::crypto::{hash_password, verify_password};
 use crate::error::{ApiError, ApiResult};
 use crate::models::{AuthResponse, EmailTicket, PublicUser};
+use crate::rbac;
 use crate::routes::Auth;
 use crate::state::SharedState;
 use crate::store;
@@ -128,6 +129,10 @@ async fn register(
 
     let (user, ticket) = state.db.with(|conn| {
         let user = store::create_user(conn, &email, &password_hash, &display_name)?;
+        // An operator may pre-declare administrator addresses; doing this on
+        // registration means the very first account can be an administrator
+        // without a manual database edit.
+        rbac::bootstrap_env_admin(conn, &user.id, &user.email)?;
         let ticket = issue_and_send(conn, &state, &user, "verify")?;
         Ok((user, ticket))
     })?;
@@ -165,6 +170,12 @@ async fn login(
     if !verify_password(&body.password, &password_hash) {
         return Err(ApiError::Unauthorized);
     }
+
+    // Re-check the administrator bootstrap on every login so an address added
+    // to `EUTERPE_ADMIN_EMAILS` is honoured for existing accounts too.
+    state
+        .db
+        .with(|conn| rbac::bootstrap_env_admin(conn, &user.id, &user.email))?;
 
     let (token, expires_at, _session) = state.db.with(|conn| {
         store::create_session(

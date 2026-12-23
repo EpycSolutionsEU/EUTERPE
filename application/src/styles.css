@@ -140,8 +140,140 @@
     -webkit-app-region: no-drag;
   }
 
+  /* Scroll regions that stay scrollable but render no scrollbar. */
+  .scrollbar-hidden {
+    scrollbar-width: none;
+  }
+
+  .scrollbar-hidden::-webkit-scrollbar {
+    display: none;
+  }
+
+  /*
+   * Scroll shadow cast by a divider: darkest along the divider and fading out
+   * upwards, with a horizontal mask that dissolves both ends of the band. The
+   * stepped stops approximate an ease-out curve, which keeps the fade from
+   * showing an edge on the dark tray background.
+   */
+  .scroll-shade {
+    background-image: linear-gradient(
+      to top,
+      rgb(0 0 0 / 0.5) 0%,
+      rgb(0 0 0 / 0.32) 25%,
+      rgb(0 0 0 / 0.16) 50%,
+      rgb(0 0 0 / 0.06) 75%,
+      transparent 100%
+    );
+    mask-image: linear-gradient(to right, transparent, #000 20%, #000 80%, transparent);
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 20%, #000 80%, transparent);
+  }
+
+  /*
+   * UI motion.
+   *
+   * Motion is opt-out through one persisted setting: the app root (main window
+   * and tray popup alike) writes `data-motion` on the document from the stored
+   * preference, and "off" neutralises every transition and animation in the
+   * document, including the ones the shared components (audio visualizer, boost
+   * button, slider) bring along. That makes the one switch a global "reduce
+   * motion" for the whole app.
+   */
+  [data-motion="off"] *,
+  [data-motion="off"] *::before,
+  [data-motion="off"] *::after {
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
+
+  /* One shared, decelerating curve for hover and state changes, a touch slower
+     than Tailwind's default so a change is seen as a move and not a blink. */
+  [data-motion="on"] .tray-motion {
+    transition-property: color, background-color, border-color, opacity, transform, box-shadow, fill, stroke;
+    transition-duration: 240ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* Entrance for a row that just appeared: fade in while rising a few pixels.
+     `backwards` holds the start state during any delay and lets the element
+     fall back to its own styles once the run is over, so a row that is dimmed
+     for another reason keeps that dimming. */
+  @keyframes tray-row-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  [data-motion="on"] .tray-row-enter {
+    animation: tray-row-in 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  /* Exit for a row that disappeared: it slides up while collapsing, so the rows
+     below close the gap smoothly instead of jumping. The panel unmounts the row
+     once the run is over, so `forwards` keeps the collapsed state until then. */
+  @keyframes tray-row-out {
+    from {
+      opacity: 1;
+      transform: translateY(0);
+      height: 2.5rem;
+    }
+
+    to {
+      opacity: 0;
+      transform: translateY(-6px);
+      height: 0;
+    }
+  }
+
+  [data-motion="on"] .tray-row-leave {
+    overflow: hidden;
+    pointer-events: none;
+    animation: tray-row-out 220ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+
+  /* Fade in the scroll shade when it mounts, so the divider does not pop. */
+  @keyframes tray-fade-in {
+    from {
+      opacity: 0;
+    }
+
+    to {
+      opacity: 1;
+    }
+  }
+
+  [data-motion="on"] .tray-fade-in {
+    animation: tray-fade-in 240ms ease-out backwards;
+  }
+
+  /* Respect the system preference for reduced motion on top of the setting. */
+  @media (prefers-reduced-motion: reduce) {
+    [data-motion="on"] .tray-motion {
+      transition-duration: 0s;
+    }
+
+    [data-motion="on"] .tray-row-enter,
+    [data-motion="on"] .tray-fade-in {
+      animation: none;
+    }
+
+    /* The collapse still has to run so the list closes cleanly, it just gets no
+       visible slide. */
+    [data-motion="on"] .tray-row-leave {
+      animation-duration: 1ms;
+    }
+  }
+
   /* Legacy convenience classes. New UI should prefer the EUTERPE components in
-     `components/euterpe/`, but these stay valid for incremental migration. */
+     `ui/`, but these stay valid for incremental migration. */
   .btn {
     @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-surface-line bg-surface-overlay px-3 py-1.5 text-xs font-medium text-content transition-colors hover:bg-surface-raised focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-surface-overlay motion-reduce:transition-none;
   }
@@ -172,8 +304,13 @@
 
   /*
    * EuterpeSlider: one central range-input skin so volume, gain and every
-   * other slider look identical across browsers. Track, thumb and progress all
-   * read the design tokens, so the control follows the active light/dark mode.
+   * other slider look identical across browsers.
+   *
+   * The look follows macOS/iOS: a thin rounded track whose part left of the
+   * thumb is filled in the accent colour, and a white round knob with a soft
+   * shadow. WebKit has no "range progress" pseudo-element, so the filled part
+   * is drawn as a two-stop gradient whose stop is `--euterpe-slider-fill`,
+   * written inline by the component from the current value.
    */
   .euterpe-slider {
     -webkit-appearance: none;
@@ -181,6 +318,7 @@
     height: 1.25rem;
     background: transparent;
     cursor: pointer;
+    --euterpe-slider-fill: 0%;
   }
 
   .euterpe-slider:disabled {
@@ -189,41 +327,50 @@
   }
 
   .euterpe-slider::-webkit-slider-runnable-track {
-    height: 0.375rem;
+    height: 0.25rem;
     border-radius: 9999px;
-    background: var(--euterpe-surface-line);
+    background: linear-gradient(
+      to right,
+      var(--euterpe-accent) 0 var(--euterpe-slider-fill),
+      var(--euterpe-surface-line) var(--euterpe-slider-fill) 100%
+    );
   }
 
   .euterpe-slider::-webkit-slider-thumb {
     -webkit-appearance: none;
+    /* (0.75rem thumb - 0.25rem track) / 2, pulled up to centre the knob. */
     margin-top: -0.25rem;
-    height: 0.875rem;
-    width: 0.875rem;
+    height: 0.75rem;
+    width: 0.75rem;
+    border: none;
     border-radius: 9999px;
-    background: var(--euterpe-content);
-    border: 2px solid var(--euterpe-surface-raised);
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+    background: #ffffff;
+    box-shadow:
+      0 0.5px 2px rgb(0 0 0 / 0.35),
+      0 0 0 0.5px rgb(0 0 0 / 0.08);
   }
 
   .euterpe-slider::-moz-range-track {
-    height: 0.375rem;
+    height: 0.25rem;
     border-radius: 9999px;
     background: var(--euterpe-surface-line);
   }
 
   .euterpe-slider::-moz-range-progress {
-    height: 0.375rem;
+    height: 0.25rem;
     border-radius: 9999px;
     background: var(--euterpe-accent);
   }
 
   .euterpe-slider::-moz-range-thumb {
-    height: 0.875rem;
-    width: 0.875rem;
+    height: 0.75rem;
+    width: 0.75rem;
+    border: none;
     border-radius: 9999px;
-    background: var(--euterpe-content);
-    border: 2px solid var(--euterpe-surface-raised);
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+    background: #ffffff;
+    box-shadow:
+      0 0.5px 2px rgb(0 0 0 / 0.35),
+      0 0 0 0.5px rgb(0 0 0 / 0.08);
   }
 
   .euterpe-slider:focus-visible {
@@ -231,4 +378,18 @@
     outline-offset: 3px;
     border-radius: 9999px;
   }
+}
+
+/*
+ * Tray mixer popup.
+ *
+ * The tray surface is a rounded, floating panel over a transparent OS window
+ * (see `src-tauri/src/tray.rs`), so the document must paint no background of its
+ * own or the window colour fills the corners the panel rounds. This rule stays
+ * outside Tailwind's layers so it also overrides the `bg-surface` utility set
+ * on <body> in `index.html`.
+ */
+html[data-surface="tray"],
+html[data-surface="tray"] body {
+  background: transparent;
 }

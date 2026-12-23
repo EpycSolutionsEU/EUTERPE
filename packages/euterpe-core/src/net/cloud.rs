@@ -1,16 +1,21 @@
-//! Account, cloud-sync and billing client for the self-hostable EUTERPE backend.
+//! Account, cloud-sync and billing client for the central EUTERPE backend.
 //!
-//! The backend (`euterpe-server`) is an ordinary HTTP/JSON service the operator
-//! runs themselves: there is no Firebase or AWS dependency anywhere in this
-//! path. This module is the only place in the core that talks to it, and it is
-//! deliberately optional — a user who never signs in keeps every local audio
-//! feature, because the cloud code is never on the local control path.
+//! The backend (`euterpe-server`) is the mandatory, centrally operated service
+//! behind every account, cloud-sync and billing feature. Its base URL is fixed
+//! at build time from the `EUTERPE_BACKEND_URL` environment variable (see
+//! [`CENTRAL_BACKEND_URL`]), so a build without it fails rather than degrading
+//! into a local-only mode. There is no self-hosting switch and no
+//! user-configurable endpoint.
 //!
-//! Nothing here fabricates state. Without a configured server URL every call
-//! fails with [`CloudError::NotConfigured`]; without a session token an
-//! authenticated call fails with [`CloudError::NotSignedIn`]; when the
-//! deployment has no payment provider the backend's own `not_configured` reply
-//! is surfaced verbatim. The client never invents a subscription or an invoice.
+//! This module is the only place in the core that talks to the backend, and it
+//! is never on the local audio control path: local audio (mixer, device
+//! management, metering, direct device communication) keeps working while the
+//! backend is unreachable. Nothing here fabricates state. Without a session
+//! token an authenticated call fails with [`CloudError::NotSignedIn`]; when the
+//! backend cannot be reached the call fails with [`CloudError::Transport`];
+//! when the deployment has no payment provider the backend's own
+//! `not_configured` reply is surfaced verbatim. The client never invents a
+//! subscription or an invoice.
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -20,15 +25,20 @@ use thiserror::Error;
 
 use crate::config::Config;
 
+/// Base URL of the central EUTERPE backend.
+///
+/// Resolved at build time from the `EUTERPE_BACKEND_URL` environment variable.
+/// The backend is a mandatory part of the product architecture, so a build
+/// without this variable fails (`env!`) instead of silently running in a
+/// local-only mode. Self-hosting is not supported.
+pub const CENTRAL_BACKEND_URL: &str = env!("EUTERPE_BACKEND_URL");
+
 /// Result alias for cloud operations.
 pub type CloudResult<T> = Result<T, CloudError>;
 
 /// Errors returned by the cloud client.
 #[derive(Debug, Error)]
 pub enum CloudError {
-    /// No backend URL has been configured by the user.
-    #[error("no backend URL is configured")]
-    NotConfigured,
     /// An authenticated call was made without a session token.
     #[error("not signed in")]
     NotSignedIn,
@@ -57,7 +67,6 @@ impl CloudError {
     /// Stable machine code, mirroring the backend's error codes.
     pub fn code(&self) -> &str {
         match self {
-            CloudError::NotConfigured => "not_configured",
             CloudError::NotSignedIn => "not_signed_in",
             CloudError::Api { code, .. } => code,
             CloudError::Transport(_) => "transport_error",
@@ -469,7 +478,7 @@ struct ErrorBody {
 // HTTP client
 // ---------------------------------------------------------------------------
 
-/// An HTTP client for one EUTERPE backend.
+/// An HTTP client for the central EUTERPE backend.
 ///
 /// The client is cheap to clone (the underlying `reqwest::Client` pools
 /// connections), so command handlers clone it instead of holding a lock across
@@ -482,27 +491,22 @@ pub struct CloudClient {
 }
 
 impl CloudClient {
-    /// Build a client for `base_url`, optionally carrying a stored token.
-    pub fn new(base_url: impl Into<String>, token: Option<String>) -> CloudResult<Self> {
+    /// Build a client for the central backend, optionally carrying a stored token.
+    pub fn new(token: Option<String>) -> CloudResult<Self> {
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(20))
             .build()
             .map_err(|err| CloudError::Transport(err.to_string()))?;
         Ok(CloudClient {
             http,
-            base_url: normalise_base(base_url.into()),
+            base_url: normalise_base(CENTRAL_BACKEND_URL.to_string()),
             token: token.filter(|value| !value.is_empty()),
         })
     }
 
-    /// The configured base URL (empty when unconfigured).
+    /// The base URL of the central backend.
     pub fn base_url(&self) -> &str {
         &self.base_url
-    }
-
-    /// Whether a backend URL is configured.
-    pub fn is_configured(&self) -> bool {
-        !self.base_url.is_empty()
     }
 
     /// Whether a session token is held.
@@ -515,21 +519,12 @@ impl CloudClient {
         self.token = token.filter(|value| !value.is_empty());
     }
 
-    /// Point the client at a different backend, dropping any session token.
-    pub fn set_base_url(&mut self, base_url: impl Into<String>) {
-        self.base_url = normalise_base(base_url.into());
-        self.token = None;
-    }
-
     fn builder(
         &self,
         method: reqwest::Method,
         path: &str,
         auth: bool,
     ) -> CloudResult<reqwest::RequestBuilder> {
-        if self.base_url.is_empty() {
-            return Err(CloudError::NotConfigured);
-        }
         let mut request = self.http.request(method, format!("{}{path}", self.base_url));
         if auth {
             let token = self.token.as_deref().ok_or(CloudError::NotSignedIn)?;
@@ -793,7 +788,10 @@ impl CloudClient {
 }
 
 /// Parse a non-success response body into a [`CloudError`].
-fn parse_error(status: u16, bytes: &[u8]) -> CloudError {
+///
+/// Shared with the analytics client, which talks to the same backend and uses
+/// the same `{code, message}` error shape.
+pub(crate) fn parse_error(status: u16, bytes: &[u8]) -> CloudError {
     match serde_json::from_slice::<ErrorBody>(bytes) {
         Ok(body) => CloudError::Api {
             status,
@@ -809,7 +807,9 @@ fn parse_error(status: u16, bytes: &[u8]) -> CloudError {
 }
 
 /// Trim trailing slashes from a base URL.
-fn normalise_base(base: String) -> String {
+///
+/// Shared with the analytics client so both resolve the same backend base URL.
+pub(crate) fn normalise_base(base: String) -> String {
     base.trim().trim_end_matches('/').to_string()
 }
 
@@ -909,14 +909,14 @@ impl From<&CloudUser> for CloudAccount {
 
 /// The account/cloud half of the application configuration.
 ///
-/// It is kept strictly separate from the local audio configuration so signing
-/// out (or never signing in) has no effect on local behaviour, and so a
-/// half-finished sync can never corrupt local mixer or device settings.
+/// The backend endpoint itself is not stored here: it is the compile-time
+/// constant [`CENTRAL_BACKEND_URL`]. Only the session and the synchronisation
+/// state live in the configuration. It is kept strictly separate from the local
+/// audio configuration so signing out has no effect on local behaviour, and so
+/// a half-finished sync can never corrupt local mixer or device settings.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CloudConfig {
-    /// Base URL of the self-hosted backend (empty when unconfigured).
-    pub server_url: String,
     /// Session bearer token, when signed in.
     #[serde(default)]
     pub token: Option<String>,

@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::crypto::{hash_password, verify_password};
 use crate::error::{ApiError, ApiResult};
 use crate::models::{DeviceInfo, PublicUser, SessionInfo};
+use crate::rbac;
 use crate::routes::auth::Ack;
 use crate::routes::Auth;
 use crate::state::SharedState;
@@ -43,6 +44,16 @@ pub struct SessionList {
     pub sessions: Vec<SessionInfo>,
     /// Id of the session making the request.
     pub current_session_id: String,
+}
+
+/// The caller's roles and effective permissions.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Permissions {
+    /// Granted role ids.
+    pub roles: Vec<String>,
+    /// Effective permission keys.
+    pub permissions: Vec<String>,
 }
 
 /// PATCH /account/profile
@@ -155,11 +166,30 @@ async fn revoke_device(
     Ok(Json(Ack { ok: true }))
 }
 
+/// GET /account/permissions
+///
+/// The caller's own roles and effective permissions. The client uses this to
+/// decide whether to surface administrative areas such as the analytics
+/// dashboard; it never grants access on its own.
+async fn permissions(
+    State(state): State<SharedState>,
+    auth: Auth,
+) -> ApiResult<Json<Permissions>> {
+    let result = state.db.with(|conn| {
+        Ok(Permissions {
+            roles: rbac::roles_for_user(conn, &auth.ctx.user.id)?,
+            permissions: rbac::permissions_for_user(conn, &auth.ctx.user.id)?,
+        })
+    })?;
+    Ok(Json(result))
+}
+
 /// Routes contributed by this module.
 pub fn routes() -> Router<SharedState> {
     Router::new()
         .route("/account/profile", patch(update_profile))
         .route("/account/password", post(change_password))
+        .route("/account/permissions", get(permissions))
         .route("/account/sessions", get(sessions))
         .route("/account/sessions/revoke-others", post(revoke_others))
         .route("/account/sessions/{id}", delete(revoke_session))

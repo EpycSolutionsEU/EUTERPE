@@ -26,7 +26,7 @@ durchgängig zweisprachig (Deutsch/Englisch, `application/src/lib/i18n.tsx`).
 - **`application/src`** — React 18 + TypeScript (strict) + Tailwind v4. Enthält
   **keine** Business-Logik und **keine** Mock-Daten; jeder gerenderte Wert stammt
   aus einem Tauri-Command, der Live-Zustand liest.
-- **`packages/euterpe-server`** — selbst betreibbares Account-/Sync-/Billing-Backend
+- **`packages/euterpe-server`** — zentrales Account-/Sync-/Billing-Backend
   (axum + rusqlite/SQLite). Keine Firebase-/AWS-Abhängigkeit.
 
 ---
@@ -240,16 +240,29 @@ durchgängig zweisprachig (Deutsch/Englisch, `application/src/lib/i18n.tsx`).
 Diese Punkte sind bewusst **nicht** vorgetäuscht:
 
 1. **Virtuelles Gerät**: Dieser Entwicklungs-Build bündelt **keinen** signierten
-   `AudioServerPlugIn`-Treiber. Daher meldet EUTERPE den Zustand ehrlich als
-   „nicht installiert" (`install_supported = false`). Die tatsächliche Installation
-   und Deinstallation erfordert den separat signierten Treiber-Installer, der
-   bewusst nicht Teil dieses Builds ist.
+   Treiber. Daher meldet EUTERPE den Zustand ehrlich als „nicht installiert"
+   (`install_supported = false`). Die Treiberpakete werden als gewöhnliche
+   GitHub-Release-Assets ausgeliefert (siehe §8.1 `AGENTS.md`: Releases und ihre
+   Download-Assets bleiben auf GitHub); die App lädt sie auf Anfrage, legt sie in
+   ihren App-Daten ab und startet die Installation erst nach ausdrücklicher
+   Benutzeraktion. Signatur und Verifikation des Windows-Pakets sind erst in der
+   CI beziehungsweise auf Windows möglich (siehe Punkt 4).
 2. **macOS-Berechtigung / Process Taps**: Process-Taps benötigen macOS 14.2+ und
    die Audio-Aufnahme-Berechtigung; ohne sie bleibt der Pegel betroffener Quellen
    ehrlich leer (`no_permission`).
 3. **Hardware-Lautstärke**: Manche Geräte bieten keine beschreibbare
    Lautstärke-Property — EUTERPE meldet dies transparent statt einen Regler
    vorzutäuschen.
+4. **Windows-Treiber (WDM/PortCls)**: Das Paket unter `drivers/windows/` ist ein
+   vollständiger, root-enumerierter WDM/PortCls-Audiotreiber (WaveRT-Miniport,
+   Topologie-Miniport, INF und `install.ps1`). Er wird mit dem Windows Driver Kit
+   in der CI (`windows-latest`, siehe `.github/workflows/release.yml`) aus den
+   Quellen kompiliert, katalogisiert (`Inf2Cat`) und gepackt. In dieser
+   macOS-Entwicklungsumgebung ist weder ein WDK-Build noch eine Lade- oder
+   Funktionstests des Kerneltreibers möglich; die Verifikation erfolgt
+   ausschließlich in der CI beziehungsweise auf einem Windows-System. Ohne
+   hinterlegtes Signaturzertifikat bleibt der Katalog unsigniert und lädt nur bei
+   aktiviertem Testsignierungsmodus.
 
 ---
 

@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license-file.workspace = true
 authors.workspace = true
-description = "Self-hostable account, cloud-sync and billing backend for EUTERPE"
+description = "Central account, cloud-sync and billing backend for EUTERPE"
 repository.workspace = true
 
 [lib]
@@ -22,7 +22,7 @@ thiserror = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "query", "matched-path"] }
-tokio = { version = "1.54.2", features = ["rt-multi-thread", "net", "macros", "signal"] }
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "net", "macros", "signal", "time"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
 argon2 = "0.5"
 rand = "0.8"

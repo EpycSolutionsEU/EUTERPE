@@ -1,0 +1,20 @@
+# EpycSolutions Group - Docker build context for the EUTERPE backend.
+#
+# The build context is the repository root because the Rust packages form one
+# Cargo workspace. Only `euterpe-server` is compiled, so the desktop application
+# and everything generated stay out of the context.
+
+.git
+.github
+.build
+**/target
+**/node_modules
+application/dist
+application/dist-ssr
+docs
+.env
+.env.*
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal

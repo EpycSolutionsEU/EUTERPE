@@ -9,6 +9,8 @@ use crate::error::Result;
 pub mod macos;
 #[cfg(target_os = "windows")]
 pub mod windows;
+#[cfg(target_os = "linux")]
+pub mod linux;
 
 /// A backend that reports no capabilities, used on unsupported targets.
 pub mod null;
@@ -17,6 +19,7 @@ pub mod null;
 ///
 /// * macOS -> CoreAudio (`CoreAudio` framework + HAL process objects)
 /// * Windows -> WASAPI (session manager + endpoint volume)
+/// * Linux -> PulseAudio / PipeWire (`pactl` CLI introspection + control)
 /// * anything else -> [`null::NullBackend`]
 pub fn backend_for_current_platform() -> Result<Arc<dyn AudioBackend>> {
     #[cfg(target_os = "macos")]
@@ -27,7 +30,11 @@ pub fn backend_for_current_platform() -> Result<Arc<dyn AudioBackend>> {
     {
         Ok(Arc::new(windows::WindowsBackend::new()?))
     }
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    #[cfg(target_os = "linux")]
+    {
+        Ok(Arc::new(linux::LinuxBackend::new()?))
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
     {
         Ok(Arc::new(null::NullBackend::new()))
     }
@@ -43,7 +50,11 @@ pub const fn current_platform_name() -> &'static str {
     {
         "windows-wasapi"
     }
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    #[cfg(target_os = "linux")]
+    {
+        "linux-pulse"
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
     {
         "null"
     }

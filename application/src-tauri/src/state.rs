@@ -69,8 +69,8 @@ pub struct AppState {
     pub hosting: Mutex<Hosting>,
     /// Current inbound peer session, if any.
     pub peer: Mutex<Option<PeerSession>>,
-    /// Client for the self-hostable account/cloud backend. The session token is
-    /// mirrored into the configuration so a restart keeps the user signed in.
+    /// Client for the central EUTERPE account/cloud backend. The session token
+    /// is mirrored into the configuration so a restart keeps the user signed in.
     pub cloud: Mutex<CloudClient>,
 }
 
@@ -104,7 +104,7 @@ impl AppState {
             other => other,
         };
 
-        let client = CloudClient::new(cloud.server_url, token)
+        let client = CloudClient::new(token)
             .map_err(|err| euterpe_core::EuterpeError::Other(format!("cloud client: {err}")))?;
 
         Ok(AppState {
@@ -121,7 +121,8 @@ impl AppState {
 pub struct HostingStatus {
     /// Whether the control plane is listening.
     pub enabled: bool,
-    /// The bound address, e.g. `0.0.0.0:47810`.
+    /// The reachable LAN address, e.g. `192.168.1.20:47810`. Never the
+    /// `0.0.0.0` wildcard the listener actually binds.
     pub address: Option<String>,
     /// Peers found on the LAN.
     pub peers: Vec<euterpe_core::net::DiscoveredPeer>,

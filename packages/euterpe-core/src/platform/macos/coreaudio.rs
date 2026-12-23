@@ -63,6 +63,21 @@ pub const kAudioDevicePropertyDeviceIsRunningSomewhere: u32 = fourcc(b"gone");
 pub const kAudioDeviceTransportTypeVirtual: u32 = fourcc(b"virt");
 pub const kAudioDeviceTransportTypeAggregate: u32 = fourcc(b"aggr");
 
+/// Wireless Bluetooth audio endpoints: classic Bluetooth (`'blue'`) and
+/// Bluetooth Low Energy (`'blet'`). The mixer groups these under the
+/// "Connected devices" area.
+pub const kAudioDeviceTransportTypeBluetooth: u32 = fourcc(b"blue");
+pub const kAudioDeviceTransportTypeBluetoothLE: u32 = fourcc(b"blet");
+
+/// Apple Continuity capture endpoints. A connected iPhone or iPad exposes its
+/// microphone to macOS through Continuity rather than Bluetooth, so the HAL
+/// reports one of these transports instead of `'blue'`/`'blet'`:
+/// `'ccwd'` for a Continuity Capture device and `'ccwl'` for the wireless
+/// variant. The mixer treats both as wireless endpoints so they are listed
+/// with the Bluetooth devices under "Connected devices".
+pub const kAudioDeviceTransportTypeContinuityCapture: u32 = fourcc(b"ccwd");
+pub const kAudioDeviceTransportTypeContinuityCaptureWireless: u32 = fourcc(b"ccwl");
+
 // --- Process properties ------------------------------------------------------
 
 pub const kAudioProcessPropertyPID: u32 = fourcc(b"ppid");
@@ -573,6 +588,49 @@ pub fn process_is_running_output(process: u32) -> bool {
 /// Whether the HAL exposes "service restarted" (used to detect HAL resets).
 pub fn service_restarted_selector() -> u32 {
     kAudioHardwareServiceProperty_ServiceRestarted
+}
+
+/// The pid of the process *responsible* for `pid`, i.e. the application whose
+/// helper or child it is.
+///
+/// This is the signal that binds a WebKit "Safari Graphics and Media" GPU helper
+/// to Safari even though the helper has been re-parented to `launchd` (ppid 1)
+/// and reports its own bundle id. The symbol lives in `libsystem` and is resolved
+/// dynamically so EUTERPE never links against a private framework; when it is
+/// absent (older systems) `None` is returned and the caller falls back to the
+/// remaining identity evidence.
+pub fn responsible_pid(pid: u32) -> Option<u32> {
+    use std::sync::OnceLock;
+
+    type ResponsibilityFn = unsafe extern "C" fn(libc::pid_t) -> libc::pid_t;
+
+    static SYMBOL: OnceLock<Option<ResponsibilityFn>> = OnceLock::new();
+    let symbol = SYMBOL.get_or_init(|| {
+        // SAFETY: `RTLD_DEFAULT` resolves against the already loaded images; a
+        // null return only means the symbol is not present.
+        let ptr = unsafe {
+            libc::dlsym(
+                libc::RTLD_DEFAULT,
+                b"responsibility_get_pid_responsible_for_pid\0".as_ptr() as *const c_char,
+            )
+        };
+        if ptr.is_null() {
+            None
+        } else {
+            // SAFETY: the symbol's ABI is `pid_t(pid_t)`, verified against
+            // libsystem's `responsibility.h`.
+            Some(unsafe { std::mem::transmute::<*mut c_void, ResponsibilityFn>(ptr) })
+        }
+    });
+    let resolve = (*symbol)?;
+    // SAFETY: a `pid_t` is passed and a `pid_t` returned. A non-positive result
+    // means "no distinct owner" (the process is its own responsible pid).
+    let owner = unsafe { resolve(pid as libc::pid_t) };
+    if owner > 0 {
+        Some(owner as u32)
+    } else {
+        None
+    }
 }
 
 // --- Process Taps (macOS 14.2+) ---------------------------------------------

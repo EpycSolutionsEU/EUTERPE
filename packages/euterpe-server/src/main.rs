@@ -2,7 +2,7 @@
 //!
 //! Configuration is taken entirely from the environment (see
 //! [`euterpe_server::config::ServerConfig`]); nothing here requires a config
-//! file, so a self-hoster can run the binary with a single `EUTERPE_DB` path.
+//! file, so the operator can run the binary with a single `EUTERPE_DB` path.
 
 use std::sync::Arc;
 
@@ -29,7 +29,7 @@ async fn main() {
         }
     };
 
-    let app = euterpe_server::router(state);
+    let app = euterpe_server::router(state.clone());
     let listener = match tokio::net::TcpListener::bind(&config.bind).await {
         Ok(listener) => listener,
         Err(err) => {
@@ -43,6 +43,11 @@ async fn main() {
         dev_mode = config.dev_mode,
         "EUTERPE server listening"
     );
+
+    // Analytics maintenance runs on its own: it rolls the daily aggregates
+    // forward and deletes raw events past the retention window, without anyone
+    // having to trigger it.
+    euterpe_server::analytics::maintenance::spawn(state);
 
     if let Err(err) = axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())

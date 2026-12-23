@@ -1,7 +1,7 @@
 //! SQLite storage.
 //!
 //! The schema is created on start-up with `CREATE TABLE IF NOT EXISTS`, which is
-//! enough for a self-hosted single-node deployment: the operator can point
+//! enough for the single-node deployment: the operator can point
 //! `EUTERPE_DB` at a file and back it up like any other SQLite database. Writes
 //! are serialised through one connection, which keeps the implementation simple
 //! without giving up correctness.

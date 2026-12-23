@@ -18,10 +18,54 @@ export interface LoaderState<T> {
 }
 
 /**
+ * Apply the persisted theme preference to the document root.
+ *
+ * Shared by the main window and the Windows tray popup: both are separate
+ * webviews, so each has to put the `dark` class on its own `<html>`.
+ */
+export function useTheme(dark: boolean | null): void {
+  useEffect(() => {
+    if (dark == null) return;
+    document.documentElement.classList.toggle("dark", dark);
+  }, [dark]);
+}
+
+/**
+ * Write the motion preference to the document root.
+ *
+ * Kept separate so the settings toggle can apply a change at once, the same way
+ * the theme toggle flips the `dark` class without waiting for a reload.
+ */
+export function applyUiMotion(enabled: boolean): void {
+  document.documentElement.dataset.motion = enabled ? "on" : "off";
+}
+
+/**
+ * Apply the persisted UI-motion preference to the document root.
+ *
+ * The one switch that used to cover only the tray now covers every animated
+ * surface: the `data-motion` attribute lets `styles.css` neutralise all
+ * transitions and animations at once, and components with a scripted animation
+ * (the volume slider) read it before running. The value is unknown until the
+ * config has loaded, and motion is on by default, so `null` means on.
+ */
+export function useUiMotion(enabled: boolean | null): void {
+  useEffect(() => {
+    applyUiMotion(enabled ?? true);
+  }, [enabled]);
+}
+
+/**
  * Run an async loader on mount and, when `intervalMs` is set, on a timer.
  *
  * `load` is captured through a ref so callers can pass an inline closure
  * without re-triggering the effect on every render.
+ *
+ * Requests are independent and can resolve out of order: the timer tick and a
+ * `reload()` (for example the one the audio-change listener triggers when a mute
+ * rebuilds the Core Audio graph) can run at the same time, and the slow one may
+ * finish last. Only the response of the newest request is applied, so a stale
+ * reply can never roll the loaded value back to an older state.
  */
 export function useLoader<T>(load: () => Promise<T>, intervalMs?: number): LoaderState<T> {
   const [data, setData] = useState<T | null>(null);
@@ -30,16 +74,23 @@ export function useLoader<T>(load: () => Promise<T>, intervalMs?: number): Loade
   const loadRef = useRef(load);
   loadRef.current = load;
 
+  // Id of the newest request. A completion whose id is no longer current is
+  // discarded rather than written, so the value only ever moves forward.
+  const latest = useRef(0);
+
   const run = useCallback(async (showLoading: boolean) => {
+    const request = ++latest.current;
     if (showLoading) setLoading(true);
     try {
       const value = await loadRef.current();
+      if (latest.current !== request) return;
       setData(value);
       setError(null);
     } catch (err) {
+      if (latest.current !== request) return;
       setError(apiError(err));
     } finally {
-      if (showLoading) setLoading(false);
+      if (latest.current === request) setLoading(false);
     }
   }, []);
 
@@ -98,7 +149,7 @@ export function useMirrored<T>(
 
   useEffect(() => {
     if (external == null) return;
-    if (lastLocal.current !== null && Object.is(lastLocal.current, external)) {
+    if (lastLocal.current !== null && sameValue(lastLocal.current, external)) {
       lastLocal.current = null;
       return;
     }
@@ -111,6 +162,78 @@ export function useMirrored<T>(
   }, []);
 
   return [value, set];
+}
+
+/**
+ * Numbers the backend reports drift from what was written: audio endpoints
+ * carry their volume as a 32-bit float, so a written `0.37` can come back as
+ * `0.3700000047…`. Exact equality would then never hold and the mirror would
+ * stop following the backend for good, so numbers are compared with a tolerance
+ * that stays well below the smallest step a fader can produce.
+ */
+const MIRRORED_NUMBER_TOLERANCE = 1e-4;
+
+function sameValue<T>(a: T, b: T): boolean {
+  if (typeof a === "number" && typeof b === "number") {
+    return Math.abs(a - b) < MIRRORED_NUMBER_TOLERANCE;
+  }
+  return Object.is(a, b);
+}
+
+/**
+ * Throttle a callback to at most one call per `delayMs`, keeping the newest
+ * arguments for one trailing call.
+ *
+ * Continuous inputs such as a volume fader report every step; without a
+ * throttle each of those steps becomes its own backend write, which floods the
+ * command queue and makes the whole surface stutter. The leading call keeps the
+ * control feeling live while the trailing call guarantees the final value is
+ * written.
+ */
+export function useThrottledCallback<Args extends unknown[]>(
+  callback: (...args: Args) => void,
+  delayMs = 120,
+): (...args: Args) => void {
+  const handler = useRef(callback);
+  handler.current = callback;
+
+  const lastCall = useRef(0);
+  const timer = useRef<number | undefined>(undefined);
+  const pending = useRef<Args | null>(null);
+
+  useEffect(
+    () => () => {
+      if (timer.current !== undefined) window.clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  return useCallback(
+    (...args: Args) => {
+      const elapsed = Date.now() - lastCall.current;
+      lastCall.current = Date.now();
+
+      if (elapsed >= delayMs) {
+        pending.current = null;
+        handler.current(...args);
+        return;
+      }
+
+      pending.current = args;
+      if (timer.current === undefined) {
+        timer.current = window.setTimeout(() => {
+          timer.current = undefined;
+          const latest = pending.current;
+          pending.current = null;
+          if (latest) {
+            lastCall.current = Date.now();
+            handler.current(...latest);
+          }
+        }, delayMs - elapsed);
+      }
+    },
+    [delayMs],
+  );
 }
 
 /**
@@ -154,11 +277,15 @@ export function useAudioChangeListener(onChange: () => void, delayMs = 250): voi
  * carries the backend's own status, so a source that cannot be metered is shown
  * as "unsupported"/"unavailable"/… rather than as silence. The map is replaced
  * atomically on each tick so React re-renders once per tick.
+ *
+ * Every source of a tick is fetched in a single backend call. That is what lets
+ * the interval be short: resolving a source can be the expensive part, and the
+ * backend then does the shared work once per tick instead of once per source.
  */
 export function useMeterPoll(
   sources: ChannelId[],
   enabled: boolean,
-  intervalMs = 600,
+  intervalMs = 100,
 ): Record<string, MeterReading> {
   const [readings, setReadings] = useState<Record<string, MeterReading>>({});
   const sourcesRef = useRef(sources);
@@ -175,23 +302,24 @@ export function useMeterPoll(
     let cancelled = false;
     const tick = async () => {
       const current = sourcesRef.current;
-      const entries = await Promise.all(
-        current.map(async (source) => {
-          const key = channelKey(source);
-          try {
-            const reading = await api.channelMeter(source);
-            return [key, reading] as const;
-          } catch {
-            // A rejected command is a real failure, not silence.
-            return [key, { status: "error", level: null } as MeterReading] as const;
-          }
-        }),
-      );
-      if (cancelled) return;
-      const next: Record<string, MeterReading> = {};
-      for (const [key, reading] of entries) {
-        next[key] = reading;
+      if (current.length === 0) {
+        setReadings({});
+        return;
       }
+      const next: Record<string, MeterReading> = {};
+      try {
+        const values = await api.channelMeters(current);
+        current.forEach((source, index) => {
+          // A missing reading is a real failure, not silence.
+          next[channelKey(source)] = values[index] ?? METER_ERROR;
+        });
+      } catch {
+        // A rejected command is a real failure, not silence.
+        for (const source of current) {
+          next[channelKey(source)] = METER_ERROR;
+        }
+      }
+      if (cancelled) return;
       setReadings(next);
     };
     void tick();
@@ -204,3 +332,6 @@ export function useMeterPoll(
 
   return readings;
 }
+
+/** Reading shown when a meter could not be fetched at all. */
+const METER_ERROR: MeterReading = { status: "error", level: null };

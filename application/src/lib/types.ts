@@ -15,9 +15,18 @@ export interface Capabilities {
   device_volume: boolean;
   device_mute: boolean;
   default_device_switch: boolean;
+  wireless_connect: boolean;
   process_enumeration: boolean;
   per_process_volume: boolean;
   per_process_mute: boolean;
+  volume_boost: boolean;
+  per_process_routing: boolean;
+  /**
+   * Can bring an application's window to the foreground. Only a backend whose
+   * window system really supports it sets this; elsewhere the affordance is
+   * hidden rather than doing nothing.
+   */
+  process_activation: boolean;
   input_metering: boolean;
   output_metering: boolean;
   notes: string[];
@@ -35,11 +44,19 @@ export type VirtualDeviceWireState =
   | "installed_disabled"
   | "error";
 
+/** Installation scope for the virtual audio device driver. */
+export type InstallTarget = "system" | "user";
+
 /** A point-in-time report on the optional EUTERPE virtual audio device. */
 export interface VirtualDeviceStatus {
   state: VirtualDeviceWireState;
   device_ids: string[];
   install_supported: boolean;
+  /**
+   * Installation scopes this platform really supports, as stable wire strings
+   * (`"system"`, `"user"`). Empty when the platform ships no driver.
+   */
+  supported_targets: string[];
   detail: string;
 }
 
@@ -49,6 +66,7 @@ export interface AudioDevice {
   direction: Direction;
   is_default: boolean;
   is_virtual: boolean;
+  is_bluetooth: boolean;
   channels: number;
   sample_rate: number;
   volume: number | null;
@@ -68,6 +86,18 @@ export interface AudioProcess {
   kind: ProcessKind;
   executable: string | null;
   icon: string | null;
+  /** Platform this source was discovered on (`macos` | `windows` | `linux` | `unknown`). */
+  platform: string;
+  /**
+   * Verified native application identity the grouping was based on: a macOS
+   * bundle id, a Windows `AppUserModelID`/package family name or a Linux desktop
+   * application id. `null` when the application exposes none.
+   */
+  native_app_id: string | null;
+  /** Every operating-system process currently folded into this application. */
+  process_ids: number[];
+  /** Every operating-system audio session folded into this application. */
+  session_ids: string[];
 }
 
 export interface MeterLevel {
@@ -157,6 +187,114 @@ export interface Profile {
   channels: ChannelSetting[];
 }
 
+/** Row density of the tray surface and the mixer list. */
+export type RowDensity = "compact" | "comfortable" | "spacious";
+
+/**
+ * Persisted layout of the tray surface.
+ *
+ * Pinning, hiding and reordering are user decisions stored as opaque channel
+ * keys (the same key [`channelKey`] derives from a [`ChannelId`]).
+ */
+export interface TrayConfig {
+  density: RowDensity;
+  /** Channel keys pinned to the top of the list. */
+  pinned: string[];
+  /** Channel keys hidden from the list. */
+  ignored: string[];
+  /** Explicit channel order, as channel keys. */
+  order: string[];
+}
+
+/**
+ * Ducking: configurable profiles that lower other applications while a trigger
+ * runs.
+ *
+ * A purely local audio feature. The persisted configuration holds a master
+ * switch, a grace period, a persistent application registry and the profiles;
+ * the runtime state of the single engine is exposed separately as
+ * {@link DuckingStatus}.
+ */
+
+/** How the engine lowers one application inside a profile. */
+export type DuckMode =
+  | { type: "inherit" }
+  | { type: "custom"; percent: number }
+  | { type: "exclude" };
+
+/** One application's rule inside a profile. */
+export interface ApplicationRule {
+  /** Stable application id (the same value the registry stores). */
+  app_id: string;
+  /** Whether the rule is active; a disabled rule falls back to the default. */
+  enabled: boolean;
+  /** How much to lower this application. */
+  mode: DuckMode;
+}
+
+/** What kind of event activates a profile. */
+export type TriggerKind = "call" | "app_audio";
+
+/** Which applications activate a profile. */
+export interface TriggerConfig {
+  kind: TriggerKind;
+  /** Trigger applications, by stable application id. */
+  apps: string[];
+}
+
+/** A configurable ducking profile. */
+export interface DuckingProfile {
+  id: string;
+  name: string;
+  description: string;
+  enabled: boolean;
+  trigger: TriggerConfig;
+  /** Profile-wide default reduction, used when no individual rule applies. */
+  default_reduction_percent: number;
+  rules: ApplicationRule[];
+  created_at: number;
+  modified_at: number;
+}
+
+/**
+ * One known application in the persistent registry. It stays listed — with its
+ * name and icon — even while the application is closed, so a profile that
+ * references it never loses its entry.
+ */
+export interface RegistryEntry {
+  app_id: string;
+  name: string;
+  icon: string | null;
+  added_at: number;
+}
+
+/**
+ * The persisted ducking configuration: the master switch, the grace period, the
+ * application registry and the profiles. Turning the master off stops all
+ * ducking and restores lowered applications, but does not touch this data.
+ */
+export interface DuckingConfig {
+  /** Top-level authority; overrides every profile. */
+  master_enabled: boolean;
+  /** Seconds a bound profile is held after its trigger goes quiet. */
+  grace_period_seconds: number;
+  /** Known applications. */
+  registry: RegistryEntry[];
+  /** Configured profiles. */
+  profiles: DuckingProfile[];
+}
+
+/** The engine's live view of what it is doing, for the status display. */
+export interface DuckingStatus {
+  master_enabled: boolean;
+  active_profile_id: string | null;
+  active_profile_name: string | null;
+  /** The trigger application that selected the active profile, if any. */
+  trigger_app_id: string | null;
+  /** Whether the active profile is holding through its grace period. */
+  in_grace: boolean;
+}
+
 export interface Config {
   device_id: string;
   device_name: string;
@@ -170,6 +308,11 @@ export interface Config {
   error_reporting: boolean;
   show_helpers: boolean;
   /**
+   * Animate the interface (transitions, row entrances, gliding sliders). On by
+   * default. The key keeps its historical name; the setting is applied app-wide.
+   */
+  tray_animations: boolean;
+  /**
    * User-selected audio input device (uid) and its display name, or `null` to
    * follow the operating system's default input. EUTERPE never changes this on
    * its own and never switches the system default because a device appeared.
@@ -179,6 +322,10 @@ export interface Config {
   pairing: { pin: string; tokens: Record<string, string> };
   trusted_peers: TrustedPeer[];
   profiles: Profile[];
+  /** Layout of the tray surface: density, pinned, hidden and reordered channels. */
+  tray: TrayConfig;
+  /** "Lower other apps during calls", a local audio feature. */
+  ducking: DuckingConfig;
 }
 
 export interface DiagnosticsReport {
@@ -199,6 +346,7 @@ export interface DiagnosticsReport {
 export interface DiscoveredPeer {
   instance: string;
   device_id: string | null;
+  device_name: string | null;
   platform: string | null;
   app_version: string | null;
   host: string;
@@ -264,6 +412,8 @@ export interface SettingsPatch {
   minimizeToTray?: boolean;
   errorReporting?: boolean;
   showHelpers?: boolean;
+  /** Animate the interface (transitions, row entrances, gliding sliders). */
+  trayAnimations?: boolean;
   /**
    * Selected input endpoint uid, or an empty string to follow the operating
    * system default input. EUTERPE stores this as its own capture preference and
@@ -307,7 +457,6 @@ export interface CloudAccount {
 /** A snapshot of the local account/cloud state. */
 export interface CloudStatus {
   serverUrl: string;
-  configured: boolean;
   signedIn: boolean;
   syncEnabled: boolean;
   account: CloudAccount | null;

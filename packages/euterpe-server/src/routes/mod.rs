@@ -1,5 +1,7 @@
 //! HTTP routes.
 
+use std::marker::PhantomData;
+
 use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use axum::routing::get;
@@ -7,10 +9,13 @@ use axum::{Json, Router};
 use serde::Serialize;
 
 use crate::error::ApiError;
+use crate::rbac;
 use crate::state::SharedState;
 use crate::store::{self, AuthContext};
 
 pub mod account;
+pub mod admin;
+pub mod analytics;
 pub mod auth;
 pub mod billing;
 pub mod sync;
@@ -51,6 +56,52 @@ pub fn bearer_token(parts: &Parts) -> Option<String> {
         .filter(|token| !token.is_empty())
 }
 
+/// A request that must hold a specific permission.
+///
+/// Extracting this enforces both authentication and authorisation before the
+/// handler body runs, exactly like [`Auth`] enforces authentication.
+pub struct Require<P: rbac::Permission> {
+    /// The authenticated context.
+    pub auth: Auth,
+    _permission: PhantomData<P>,
+}
+
+impl<P: rbac::Permission> FromRequestParts<SharedState> for Require<P> {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &SharedState,
+    ) -> Result<Self, Self::Rejection> {
+        let auth = Auth::from_request_parts(parts, state).await?;
+        state
+            .db
+            .with(|conn| rbac::ensure(conn, &auth.ctx.user.id, P::KEY))?;
+        Ok(Require {
+            auth,
+            _permission: PhantomData,
+        })
+    }
+}
+
+/// Requires `analytics.read`.
+pub struct CanReadAnalytics;
+impl rbac::Permission for CanReadAnalytics {
+    const KEY: &'static str = rbac::PERM_ANALYTICS_READ;
+}
+
+/// Requires `analytics.manage`.
+pub struct CanManageAnalytics;
+impl rbac::Permission for CanManageAnalytics {
+    const KEY: &'static str = rbac::PERM_ANALYTICS_MANAGE;
+}
+
+/// Requires `roles.manage`.
+pub struct CanManageRoles;
+impl rbac::Permission for CanManageRoles {
+    const KEY: &'static str = rbac::PERM_ROLES_MANAGE;
+}
+
 /// Health and capability report.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -87,5 +138,7 @@ pub fn router(state: SharedState) -> Router {
         .merge(account::routes())
         .merge(sync::routes())
         .merge(billing::routes())
+        .merge(admin::routes())
+        .merge(analytics::routes())
         .with_state(state)
 }

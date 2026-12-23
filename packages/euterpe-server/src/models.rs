@@ -80,7 +80,7 @@ pub struct AuthResponse {
 ///
 /// This is only ever included when the deployment has no mail transport
 /// configured (`delivered = false`) or in development mode; the field exists so
-/// a self-hoster can verify an account without an SMTP server rather than the
+/// the operator can verify an account without an SMTP server rather than the
 /// backend pretending a message was sent.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]

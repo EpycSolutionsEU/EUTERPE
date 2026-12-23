@@ -159,7 +159,7 @@ weaken this standard; where they are stricter, they take precedence.
 - **Product:** EUTERPE. **Repository:** `EpycSolutionsEU/EUTERPE`. **Default
   branch:** `dev`; the stable branch is `release`.
 - **Stack:** Tauri v2 desktop shell, a Rust Cargo workspace, a React 18 +
-  TypeScript (strict) + Vite 5 + Tailwind CSS v4 frontend, and a self-hostable
+  TypeScript (strict) + Vite 5 + Tailwind CSS v4 frontend, and a central
   axum + SQLite backend.
 - **Source layout:** `application/src` (frontend), `application/src-tauri`
   (desktop shell), `packages/euterpe-core` (audio engine and host),
@@ -170,7 +170,20 @@ weaken this standard; where they are stricter, they take precedence.
   bilingual (German and English).
 - **Commands:** run frontend commands (`npm run typecheck`, `npm run build`)
   from `application`; run the Rust commands (`cargo check --workspace
-  --all-targets`, `cargo test --workspace`) from the repository root.
+  --all-targets`, `cargo test --workspace`) from the repository root. Rust
+  builds resolve the central backend URL from the `EUTERPE_BACKEND_URL`
+  environment variable at compile time and fail without it, so export it before
+  building.
+- **Backend mandatory, but scoped:** the central backend (`euterpe-server`) is a
+  mandatory, centrally operated component for account features (registration,
+  authentication, e-mail verification, login/logout, password reset, profiles,
+  sessions, devices, cloud sync of settings and mixer profiles, subscriptions,
+  entitlements, payment and invoice data). These features MUST NOT be replaced
+  by local or simulated equivalents. Local audio (mixer, source discovery,
+  volume, metering, local device management, local profiles) and direct
+  device-to-device audio connectivity MUST keep working without the backend.
+  Releases, updates and their download assets remain on GitHub; do not move
+  release management into the backend.
 
 ## 9. Exceptions
 

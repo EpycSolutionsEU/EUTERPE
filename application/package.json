@@ -1,7 +1,7 @@
 {
   "name": "euterpe-desktop",
   "private": true,
-  "version": "0.1.0-alpha.2",
+  "version": "0.2.0-alpha",
   "type": "module",
   "description": "EUTERPE cross-platform frontend (React + TypeScript + Tailwind v4) shared by desktop and mobile",
   "license": "SEE LICENSE IN LICENSE.md",
@@ -26,10 +26,14 @@
   "dependencies": {
     "@tauri-apps/api": "^2.1.1",
     "@tauri-apps/plugin-process": "^2.0.0",
+    "@tauri-apps/plugin-store": "^2.5.1",
     "@tauri-apps/plugin-updater": "^2.0.0",
+    "i18next": "^27.2.15",
     "lucide-react": "^0.460.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "react-i18next": "^18.0.4",
+    "react-router": "^7.18.8"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.0",
