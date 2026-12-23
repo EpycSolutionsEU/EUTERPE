@@ -26,6 +26,8 @@ import type {
   DiagnosticsReport,
   Direction,
   DiscoveredPeer,
+  DuckingConfig,
+  DuckingStatus,
   Entitlements,
   HostingStatus,
   InvoiceView,
@@ -40,6 +42,7 @@ import type {
   StreamsStatus,
   SubscriptionView,
   TrustedPeer,
+  TrayConfig,
   InstallTarget,
   VirtualDeviceStatus,
 } from "./types";
@@ -80,8 +83,9 @@ export const api = {
   channels: () => invoke<MixerChannel[]>("get_channels"),
   meter: (deviceId: string, direction: Direction) =>
     invoke<MeterReading>("get_meter", { deviceId, direction }),
-  channelMeter: (source: ChannelId) =>
-    invoke<MeterReading>("get_channel_meter", { source }),
+  /** Live levels for several sources at once, in the order the sources are given. */
+  channelMeters: (sources: ChannelId[]) =>
+    invoke<MeterReading[]>("get_channel_meters", { sources }),
 
   setMasterVolume: (volume: number) => invoke<void>("set_master_volume", { volume }),
   setMasterMute: (muted: boolean) => invoke<void>("set_master_mute", { muted }),
@@ -93,8 +97,17 @@ export const api = {
     invoke<void>("set_process_volume", { id, volume }),
   setProcessMute: (id: string, muted: boolean) =>
     invoke<void>("set_process_mute", { id, muted }),
+  /** Bring an application's window to the foreground. */
+  activateProcess: (id: string) =>
+    invoke<void>("activate_process", { id }),
+  /** Route one application's output to a chosen output endpoint. */
+  setProcessRoute: (id: string, device: string) =>
+    invoke<void>("set_process_route", { id, device }),
   setDefaultDevice: (direction: Direction, id: string) =>
     invoke<void>("set_default_device", { direction, id }),
+  /** Actively connect a wireless endpoint and make it the system default. */
+  connectDevice: (direction: Direction, id: string) =>
+    invoke<void>("connect_device", { direction, id }),
 
   /** Apply a mixer command to a channel (local or remote). */
   applyChannelCommand: (id: ChannelId, command: ChannelCommand) =>
@@ -103,6 +116,15 @@ export const api = {
   // Configuration ----------------------------------------------------------
   config: () => invoke<Config>("get_config"),
   updateSettings: (patch: SettingsPatch) => invoke<Config>("update_settings", { patch }),
+  /** Persisted tray layout (density, pinned, hidden and reordered channels). */
+  trayConfig: () => invoke<TrayConfig>("get_tray_config"),
+  setTrayConfig: (tray: TrayConfig) => invoke<TrayConfig>("set_tray_config", { tray }),
+  /** Persisted ducking configuration (master switch, grace, registry, profiles). */
+  duckingConfig: () => invoke<DuckingConfig>("get_ducking"),
+  setDuckingConfig: (ducking: DuckingConfig) =>
+    invoke<DuckingConfig>("set_ducking", { ducking }),
+  /** Live ducking status: master, active profile and grace state. */
+  duckingStatus: () => invoke<DuckingStatus>("get_ducking_status"),
 
   // Pairing ----------------------------------------------------------------
   pairing: () => invoke<PairingInfo>("get_pairing"),

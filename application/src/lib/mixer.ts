@@ -7,13 +7,19 @@
  * two surfaces.
  */
 
-import type { MeterStatus, StatusTone } from "../components/euterpe";
+import type { MeterStatus, StatusTone } from "../ui";
 import { api } from "./api";
 import type { AudioSnapshot, Capabilities, ChannelId, MeterReading, MixerChannel } from "./types";
 
-/** The four groups a local channel can belong to, in display order. */
-export type GroupKey = "system" | "applications" | "virtual" | "external";
-export const GROUP_ORDER: GroupKey[] = ["system", "applications", "virtual", "external"];
+/** The groups a local channel can belong to, in display order. */
+export type GroupKey = "system" | "applications" | "virtual" | "connected" | "external";
+export const GROUP_ORDER: GroupKey[] = [
+  "system",
+  "applications",
+  "virtual",
+  "connected",
+  "external",
+];
 
 /** Resolve the OS volume that backs a channel, when one exists. */
 export function osVolumeOf(id: ChannelId, snap: AudioSnapshot | null): number | null {
@@ -72,9 +78,12 @@ export function groupOf(channel: MixerChannel, snap: AudioSnapshot | null): Grou
     case "local_application":
       return "applications";
     case "local_device": {
-      if (isSystemDefaultDevice(channel, snap)) return "system";
       const ref = channel.id.ref_id;
       const device = snap?.devices.find((d) => d.id === ref.id && d.direction === ref.direction);
+      // Bluetooth endpoints always live under "Connected devices", even when
+      // they are the system default, so wireless devices stay together.
+      if (device?.is_bluetooth) return "connected";
+      if (isSystemDefaultDevice(channel, snap)) return "system";
       return device?.is_virtual ? "virtual" : "external";
     }
     default:
@@ -163,7 +172,9 @@ export function iconFallbackOf(channel: MixerChannel, group: GroupKey): string {
     case "local_application":
       return "APP";
     default:
-      return group === "virtual" ? "VIR" : "DEV";
+      if (group === "virtual") return "VIR";
+      if (group === "connected") return "BT";
+      return "DEV";
   }
 }
 
@@ -176,6 +187,8 @@ export function groupKeyOf(group: GroupKey): string {
       return "localMixer.groupApplications";
     case "virtual":
       return "localMixer.groupVirtualDevices";
+    case "connected":
+      return "localMixer.groupConnectedDevices";
     case "external":
       return "localMixer.groupExternalDevices";
   }
