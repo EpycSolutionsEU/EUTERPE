@@ -191,19 +191,16 @@ jobs:
         include:
           - name: macOS
             platform: macos-latest
-            shell: bash
             build: bash drivers/macos/build.sh --sign "${MACOS_SIGN_IDENTITY:--}"
             out: target/drivers/macos/EUTERPEVirtualAudioDevice-macos.driver.zip
             asset: EUTERPEVirtualAudioDevice-macos.driver.zip
           - name: Linux
             platform: ubuntu-22.04
-            shell: bash
             build: bash drivers/linux/build.sh
             out: target/drivers/linux/euterpe-virtual-audio-linux.zip
             asset: euterpe-virtual-audio-linux.zip
           - name: Windows
             platform: windows-latest
-            shell: pwsh
             # The Windows driver is a WDM/PortCls package built with the WDK;
             # build.ps1 compiles it with MSBuild, creates the catalog with
             # Inf2Cat and packages `EUTERPEVirtualAudioDevice/install.ps1`
@@ -216,12 +213,24 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Build the driver package
-        shell: ${{ matrix.shell }}
+      # The shell cannot come from the matrix (`matrix` is not an available
+      # context for the `shell` key), so the step is split per platform family
+      # and the shell is set literally. The build command itself stays in the
+      # matrix and is interpolated in `run`, where the matrix context is allowed.
+      - name: Build the driver package (Unix)
+        if: matrix.platform != 'windows-latest'
+        shell: bash
         env:
           # A shipping macOS build must sign with a Developer ID so CoreAudio
           # loads the plug-in; without the secret the build falls back to the
           # ad-hoc identity (`-`), which is only loadable on the build machine.
+          MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+        run: ${{ matrix.build }}
+
+      - name: Build the driver package (Windows)
+        if: matrix.platform == 'windows-latest'
+        shell: pwsh
+        env:
           MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
         run: ${{ matrix.build }}
 
